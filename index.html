@@ -3513,21 +3513,30 @@
     return cpParseDateIn(plain);
   }
 
+  function cpLooksPhone(v) {
+    // 010-1234-5678, 1588-1234, 02-123-4567 같은 전화번호는 쿠폰번호로 쓰지 않는다.
+    if (/^0\d{8,10}$/.test(v)) return true;
+    if (/^(15|16|18|19)\d{2}\d{4}$/.test(v)) return true;
+    return false;
+  }
+
   function cpFindCode(text, barcode) {
     const plain = String(text || "").replace(/\u00a0/g, " ");
     const cands = [];
     const bc = String(barcode || "").replace(/\D/g, "");
     if (bc.length >= 8 && bc.length <= 24) cands.push({ v: bc, score: 200 + bc.length });
-    const labeled = /(쿠폰\s*번호|바코드\s*번호|바코드|쿠폰\s*코드|승인\s*번호|번호)\s*[:：]?\s*((?:\d[\s\-]?){8,24})/g;
+    const labeled = /(쿠폰\s*번호|바코드\s*번호|바코드|쿠폰\s*코드|교환\s*번호|승인\s*번호|번호)\s*[:：]?\s*((?:\d[ \t\-]?){8,24})/g;
     let m;
     while ((m = labeled.exec(plain))) {
+      const before = plain.slice(Math.max(0, m.index - 14), m.index);
+      if (/(전화|문의|고객|대표|팩스)/.test(before)) continue;
       const v = String(m[2]).replace(/\D/g, "");
-      if (v.length >= 8 && v.length <= 24) cands.push({ v, score: 100 + Math.min(v.length, 20) });
+      if (v.length >= 8 && v.length <= 24 && !cpLooksPhone(v)) cands.push({ v, score: 100 + Math.min(v.length, 20) });
     }
-    const runs = plain.match(/\d(?:[\s\-]?\d){7,23}/g) || [];
+    const runs = plain.match(/\d(?:[ \t\-]?\d){7,23}/g) || [];
     for (const r of runs) {
       const v = r.replace(/\D/g, "");
-      if (v.length >= 10 && v.length <= 20) cands.push({ v, score: 40 + v.length });
+      if (v.length >= 10 && v.length <= 20 && !cpLooksPhone(v)) cands.push({ v, score: 40 + v.length });
     }
     if (!cands.length) return "";
     cands.sort((a, b) => b.score - a.score || b.v.length - a.v.length);
@@ -3558,11 +3567,12 @@
       if (compactB && compactT.indexOf(compactB) === 0) {
         let need = compactB.length, cut = 0;
         for (let i = 0; i < t.length && need > 0; i++) {
-          if (!/\s/.test(t[i])) need--;
+          if (/[\s\[\](){}<>「」『』"'·:：,.\-]/.test(t[i])) { cut = i + 1; continue; }
+          need--;
           cut = i + 1;
         }
-        const rest = t.slice(cut).replace(/^[\s:：\-–—]+/, "").trim();
-        if (rest) t = rest;
+        t = t.slice(cut).replace(/^[\s:：\-–—\]\)}>」』,.]+/, "").trim();
+        if (!t) t = String(title || "").trim();
       }
     }
     return t.slice(0, 80).trim();
