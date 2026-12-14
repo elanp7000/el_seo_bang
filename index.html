@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="엘서방" />
   <title>엘서방</title>
-  <link rel="manifest" href="manifest.json?v=24" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=24" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=24" />
+  <link rel="manifest" href="manifest.json?v=25" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=25" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=25" />
   <style>
     :root {
       --bg: #FAF7F2;
@@ -158,6 +158,68 @@
       color: var(--danger);
       min-height: 18px;
     }
+
+    /* 🔐 비밀번호 칸: 눈 아이콘으로 보기/숨기기 */
+    .pw-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .pw-wrap .text-input { padding-right: 48px; }
+    .pw-toggle {
+      position: absolute;
+      right: 5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 34px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .pw-toggle:active { background: var(--surface-soft); opacity: 1; }
+    .pw-toggle.on { opacity: 1; }
+    .pw-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .auth-notice {
+      display: none;
+      margin-top: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--ok);
+      background: var(--green-soft);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      border-radius: 10px;
+      padding: 9px 11px;
+      word-break: keep-all;
+    }
+    .auth-notice.show { display: block; }
+
+    .auth-link-row {
+      text-align: right;
+      margin-top: 2px;
+    }
+    .auth-link {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 2px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .auth-link:active { color: var(--accent); }
+    .auth-link:disabled { opacity: 0.55; cursor: default; }
 
     .role-row {
       display: flex;
@@ -1794,10 +1856,25 @@
     <input id="authEmail" class="text-input" type="email" autocomplete="email" placeholder="example@naver.com" />
 
     <label class="field-label" for="authPw">비밀번호 (6자 이상)</label>
-    <input id="authPw" class="text-input" type="password" autocomplete="current-password" placeholder="비밀번호 입력" />
+    <div class="pw-wrap">
+      <input id="authPw" class="text-input" type="password" autocomplete="current-password" placeholder="비밀번호 입력" />
+      <button class="pw-toggle" type="button" data-pw-toggle="authPw" aria-label="비밀번호 보기" aria-pressed="false" title="비밀번호 보기">👁️</button>
+    </div>
+
+    <div id="signupOnlyPw" style="display:none;">
+      <label class="field-label" for="authPw2">비밀번호 확인</label>
+      <div class="pw-wrap">
+        <input id="authPw2" class="text-input" type="password" autocomplete="new-password" placeholder="같은 비밀번호 한 번 더" />
+        <button class="pw-toggle" type="button" data-pw-toggle="authPw2" aria-label="비밀번호 확인 보기" aria-pressed="false" title="비밀번호 확인 보기">👁️</button>
+      </div>
+    </div>
 
     <div id="authErr" class="auth-err"></div>
+    <div id="authNotice" class="auth-notice" role="status" aria-live="polite"></div>
     <button id="authSubmitBtn" class="primary-btn" style="width:100%; margin-top:8px; padding:12px;" type="button">로그인</button>
+    <div id="forgotPwRow" class="auth-link-row">
+      <button id="forgotPwBtn" class="auth-link" type="button">비밀번호를 잊으셨나요?</button>
+    </div>
   </div>
 </div>
 
@@ -2082,7 +2159,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v24";
+  const APP_VERSION = "v25";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -2151,14 +2228,58 @@
 
   function setAuthError(msg) {
     document.getElementById("authErr").textContent = msg || "";
+    setAuthNotice("");
   }
+
+  // 🔐 비밀번호 재설정 메일 안내 문구
+  function setAuthNotice(msg) {
+    const el = document.getElementById("authNotice");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.classList.toggle("show", !!msg);
+  }
+
+  // 👁️ 비밀번호 보기/숨기기
+  function setPwVisible(inputId, visible) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    input.type = visible ? "text" : "password";
+    const label = inputId === "authPw2" ? "비밀번호 확인" : "비밀번호";
+    document.querySelectorAll('.pw-toggle[data-pw-toggle="' + inputId + '"]').forEach((btn) => {
+      btn.textContent = visible ? "🙈" : "👁️";
+      btn.classList.toggle("on", visible);
+      btn.setAttribute("aria-pressed", visible ? "true" : "false");
+      btn.setAttribute("aria-label", label + (visible ? " 숨기기" : " 보기"));
+      btn.setAttribute("title", label + (visible ? " 숨기기" : " 보기"));
+    });
+  }
+
+  document.querySelectorAll(".pw-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inputId = btn.dataset.pwToggle;
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      setPwVisible(inputId, input.type === "password");
+    });
+  });
 
   function updateAuthUI() {
     document.getElementById("tabLoginMode").classList.toggle("active", !isSignupMode);
     document.getElementById("tabSignupMode").classList.toggle("active", isSignupMode);
     document.getElementById("signupOnlyFields").style.display = isSignupMode ? "block" : "none";
+    document.getElementById("signupOnlyPw").style.display = isSignupMode ? "block" : "none";
+    document.getElementById("forgotPwRow").style.display = isSignupMode ? "none" : "block";
     document.getElementById("authSubmitBtn").textContent = isSignupMode ? "계정 만들고 시작하기" : "로그인";
+    const pwInput = document.getElementById("authPw");
+    pwInput.setAttribute("autocomplete", isSignupMode ? "new-password" : "current-password");
+    pwInput.placeholder = isSignupMode ? "쓸 비밀번호 (6자 이상)" : "비밀번호 입력";
+    if (!isSignupMode) {
+      const pw2 = document.getElementById("authPw2");
+      if (pw2) pw2.value = "";
+      setPwVisible("authPw2", false);
+    }
     setAuthError("");
+    setAuthNotice("");
   }
 
   document.getElementById("tabLoginMode").addEventListener("click", () => { isSignupMode = false; updateAuthUI(); });
@@ -2205,6 +2326,73 @@
     return data;
   }
 
+  // 🔐 비밀번호 재설정 메일 보내기 (Firebase Auth sendOobCode / PASSWORD_RESET)
+  async function sendPasswordReset(email) {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${FIREBASE_API_KEY}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestType: "PASSWORD_RESET", email }),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    if (!res.ok) {
+      const code = String((data && data.error && data.error.message) || "AUTH_ERROR");
+      if (code.includes("EMAIL_NOT_FOUND")) {
+        throw new Error("이 이메일로 가입된 계정을 찾지 못했어요. 이메일을 다시 확인해 주세요.");
+      }
+      if (code.includes("INVALID_EMAIL") || code.includes("MISSING_EMAIL")) {
+        throw new Error("이메일 형식이 올바르지 않아요. 예: example@naver.com");
+      }
+      if (code.includes("TOO_MANY_ATTEMPTS_TRY_LATER")) {
+        throw new Error("요청이 너무 많았어요. 잠시 뒤에 다시 시도해 주세요.");
+      }
+      throw new Error("메일을 보내지 못했어요. 잠시 뒤에 다시 시도해 주세요. (" + code + ")");
+    }
+    return data;
+  }
+
+  let resetMailBusy = false;
+  async function handleForgotPassword() {
+    if (resetMailBusy) return;
+    const emailInput = document.getElementById("authEmail");
+    const email = emailInput.value.trim();
+    const btn = document.getElementById("forgotPwBtn");
+    if (!email) {
+      setAuthNotice("");
+      setAuthError("비밀번호를 찾으려면 먼저 이메일을 입력해 주세요.");
+      emailInput.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setAuthNotice("");
+      setAuthError("이메일 형식이 올바르지 않아요. 예: example@naver.com");
+      emailInput.focus();
+      return;
+    }
+    resetMailBusy = true;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "메일 보내는 중…";
+    setAuthError("");
+    setAuthNotice("");
+    try {
+      await sendPasswordReset(email);
+      setAuthNotice("비밀번호 재설정 메일을 보냈어요. 메일함(스팸함 포함)에서 링크를 눌러 새 비밀번호를 정해 주세요.");
+    } catch (err) {
+      setAuthError(err.message || "메일을 보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.");
+    } finally {
+      resetMailBusy = false;
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  document.getElementById("forgotPwBtn").addEventListener("click", handleForgotPassword);
+
   async function refreshTokenIfNeeded() {
     if (!authSession || !authSession.refreshToken) return false;
     if (authSession.expiresAt && Date.now() < authSession.expiresAt - 120000) return true;
@@ -2243,6 +2431,18 @@
         if (invite !== INVITE_CODE) {
           throw new Error("초대 코드가 맞지 않아요.");
         }
+        const password2 = document.getElementById("authPw2").value;
+        if (!password2) {
+          setPwVisible("authPw2", false);
+          document.getElementById("authPw2").focus();
+          throw new Error("비밀번호 확인 칸에 같은 비밀번호를 한 번 더 입력해 주세요.");
+        }
+        if (password !== password2) {
+          setPwVisible("authPw", true);
+          setPwVisible("authPw2", true);
+          document.getElementById("authPw2").focus();
+          throw new Error("비밀번호가 서로 달라요. 다시 확인해 주세요.");
+        }
         const created = await firebaseAuthCall("signUp", { email, password, returnSecureToken: true });
         await firebaseAuthCall("update", { idToken: created.idToken, displayName: selectedRole, returnSecureToken: true });
         authSession = {
@@ -2279,6 +2479,12 @@
   document.getElementById("authSubmitBtn").addEventListener("click", handleAuthSubmit);
   document.getElementById("authPw").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); handleAuthSubmit(); }
+  });
+  document.getElementById("authPw2").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); handleAuthSubmit(); }
+  });
+  document.getElementById("authEmail").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); document.getElementById("authPw").focus(); }
   });
 
   document.getElementById("logoutBtn").addEventListener("click", () => {
