@@ -708,6 +708,107 @@
       font-weight: 600;
     }
 
+    /* ✅ 할 일 입력창 접기/펼치기 */
+    .todo-composer-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border: 1px solid var(--accent-border);
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    .todo-composer-toggle:active { opacity: 0.85; }
+    .todo-composer-toggle .tct-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .todo-composer-toggle .tct-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .todo-composer-toggle .tct-caret {
+      flex: 0 0 auto;
+      font-size: 12px;
+      line-height: 1;
+      transition: transform 0.18s ease;
+    }
+    .todo-composer-toggle[aria-expanded="true"] {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+    .todo-composer-toggle[aria-expanded="true"] .tct-caret { transform: rotate(180deg); }
+    .todo-composer-toggle.editing {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .todo-composer-card.collapsed { display: none; }
+
+    /* 편집 중 표시줄 */
+    .todo-edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -2px 0 10px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+    }
+    .todo-edit-banner-text {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--accent);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .todo-edit-cancel-btn {
+      flex: 0 0 auto;
+      border: 1px solid var(--accent-border);
+      background: var(--surface);
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* 할 일 카드의 ✏️ 편집 버튼 */
+    .edit-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      padding: 5px 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    #todoList .edit-btn { margin-top: -1px; }
+    #todoList .item-card.editing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
     /* ✅ 할 일 날짜·반복·알림 작성 */
     .todo-when-row {
       display: flex;
@@ -2028,7 +2129,18 @@
 
     <section id="panel-todos" class="panel">
       <div class="scroll-area">
-        <div class="composer-card">
+        <button id="todoComposerToggle" class="todo-composer-toggle" type="button" aria-expanded="false" aria-controls="todoComposerCard">
+          <span class="tct-left">
+            <span id="todoComposerToggleIcon" class="tct-icon">＋</span>
+            <span id="todoComposerToggleText" class="tct-text">새 할 일 추가</span>
+          </span>
+          <span class="tct-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="todoComposerCard" class="composer-card todo-composer-card collapsed">
+          <div id="todoEditBanner" class="todo-edit-banner" style="display:none;">
+            <span id="todoEditBannerText" class="todo-edit-banner-text">✏️ 할 일 수정 중</span>
+            <button id="todoEditCancelBtn" class="todo-edit-cancel-btn" type="button">취소</button>
+          </div>
           <div class="input-row">
             <input id="todoInput" class="text-input" type="text" maxlength="200" placeholder="할 일 입력 (예: 분리수거, 관리비 확인)" />
             <button id="todoAddBtn" class="primary-btn" type="button">추가</button>
@@ -2159,7 +2271,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v25";
+  const APP_VERSION = "v26";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -3716,12 +3828,13 @@
     if (open.length) {
       html += `<div class="section-header"><span>할 일 (${open.length})</span></div>`;
       html += open.map((t) => `
-        <div class="item-card">
+        <div class="item-card ${editingTodoId === t.id ? "editing" : ""}">
           <button class="check-btn" data-todo-toggle="${t.id}" type="button">✓</button>
           <div class="item-body" data-todo-toggle="${t.id}">
             <div class="item-title">${escapeHtml(t.text)}</div>
             ${todoMetaHtml(t)}
           </div>
+          <button class="edit-btn" data-todo-edit="${t.id}" type="button" title="할 일 편집" aria-label="할 일 편집">✏️</button>
           <button class="del-btn" data-todo-del="${t.id}" type="button">✕</button>
         </div>
       `).join("");
@@ -3735,12 +3848,13 @@
         </div>
       `;
       html += done.map((t) => `
-        <div class="item-card completed">
+        <div class="item-card completed ${editingTodoId === t.id ? "editing" : ""}">
           <button class="check-btn" data-todo-toggle="${t.id}" type="button">✓</button>
           <div class="item-body" data-todo-toggle="${t.id}">
             <div class="item-title">${escapeHtml(t.text)}</div>
             ${todoMetaHtml(t)}
           </div>
+          <button class="edit-btn" data-todo-edit="${t.id}" type="button" title="할 일 편집" aria-label="할 일 편집">✏️</button>
           <button class="del-btn" data-todo-del="${t.id}" type="button">✕</button>
         </div>
       `).join("");
@@ -3758,12 +3872,20 @@
       });
     });
 
+    list.querySelectorAll("[data-todo-edit]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startTodoEdit(el.getAttribute("data-todo-edit"));
+      });
+    });
+
     list.querySelectorAll("[data-todo-del]").forEach((el) => {
       el.addEventListener("click", async () => {
         const id = el.getAttribute("data-todo-del");
         const todo = state.todos[id];
         if (!todo) return;
         if (!(await appConfirm(`"${todo.text}" 지우겠습니까?`))) return;
+        if (editingTodoId === id) cancelTodoEdit();
         delete state.todos[id];
         renderAll();
         await dbRequest("/todos/" + id, "DELETE");
@@ -3774,6 +3896,7 @@
     if (clearBtn) {
       clearBtn.addEventListener("click", async () => {
         const toDel = Object.entries(state.todos).filter(([, v]) => v.done);
+        if (editingTodoId && state.todos[editingTodoId] && state.todos[editingTodoId].done) cancelTodoEdit();
         for (const [id] of toDel) {
           delete state.todos[id];
           await dbRequest("/todos/" + id, "DELETE");
@@ -4438,10 +4561,153 @@
     todoComposerUI();
   }
 
-  async function addTodo() {
+  /* ===== ✅ 할 일 입력창 접기/펼치기 + ✏️ 편집 ===== */
+  let todoComposerOpen = false;
+  let editingTodoId = null;
+
+  function paintTodoComposer() {
+    const toggle = document.getElementById("todoComposerToggle");
+    const card = document.getElementById("todoComposerCard");
+    if (!toggle || !card) return;
+    const editing = !!editingTodoId;
+    toggle.setAttribute("aria-expanded", todoComposerOpen && !editing ? "true" : editing ? "true" : "false");
+    toggle.classList.toggle("editing", editing);
+    card.classList.toggle("collapsed", !(todoComposerOpen || editing));
+    const iconEl = document.getElementById("todoComposerToggleIcon");
+    const textEl = document.getElementById("todoComposerToggleText");
+    if (iconEl) iconEl.textContent = (todoComposerOpen || editing) ? "−" : "＋";
+    if (textEl) {
+      textEl.textContent = editing
+        ? "할 일 수정 중"
+        : (todoComposerOpen ? "할 일 입력 접기" : "새 할 일 추가");
+    }
+    const banner = document.getElementById("todoEditBanner");
+    if (banner) banner.style.display = editing ? "flex" : "none";
+    const bannerText = document.getElementById("todoEditBannerText");
+    if (bannerText) {
+      const cur = editing ? state.todos[editingTodoId] : null;
+      bannerText.textContent = cur ? ("✏️ " + (cur.text || "할 일")) : "✏️ 할 일 수정 중";
+    }
+    const addBtn = document.getElementById("todoAddBtn");
+    if (addBtn) addBtn.textContent = editing ? "저장" : "추가";
+    const input = document.getElementById("todoInput");
+    if (input) input.placeholder = editing ? "할 일 내용" : "할 일 입력 (예: 분리수거, 관리비 확인)";
+  }
+
+  function setTodoComposerOpen(open) {
+    todoComposerOpen = !!open;
+    if (!todoComposerOpen && editingTodoId) cancelTodoEdit({ keepOpen: false });
+    paintTodoComposer();
+  }
+
+  // 편집을 그만둔다. 저장한 것이 없으므로 할 일은 그대로 남는다.
+  function cancelTodoEdit(opts) {
+    const wasEditing = !!editingTodoId;
+    editingTodoId = null;
+    if (wasEditing) {
+      todoFormResetAll();
+      if (!(opts && opts.keepOpen)) todoComposerOpen = false;
+      paintTodoComposer();
+      renderTodos();
+    }
+  }
+
+  function todoFormResetAll() {
+    const input = document.getElementById("todoInput");
+    if (input) input.value = "";
+    const dateEl = document.getElementById("todoDate");
+    if (dateEl) dateEl.value = todayKstStr();
+    const timeEl = document.getElementById("todoTime");
+    if (timeEl) timeEl.value = "09:00";
+    todoComposerReset();
+  }
+
+  function dayStrOf(day) {
+    const info = dayInfo(day);
+    return info.y + "-" + String(info.m).padStart(2, "0") + "-" + String(info.d).padStart(2, "0");
+  }
+
+  // 할 일의 저장된 값을 입력창에 그대로 채운다.
+  function fillTodoForm(todo) {
+    const input = document.getElementById("todoInput");
+    if (input) input.value = todo.text || "";
+
+    const day = todoDayNumberOf(todo);
+    const dateEl = document.getElementById("todoDate");
+    if (dateEl) dateEl.value = day === null ? todayKstStr() : dayStrOf(day);
+
+    const timeEl = document.getElementById("todoTime");
+    if (timeEl) timeEl.value = todoTimeStr(todo);
+
+    const allDayEl = document.getElementById("todoAllDay");
+    if (allDayEl) allDayEl.checked = todoIsAllDay(todo);
+
+    const repeat = todoRepeatOf(todo);
+    const repeatEl = document.getElementById("todoRepeat");
+    if (repeatEl) repeatEl.value = repeat;
+    const weekdays = repeat === "weekly" ? todoWeekdaysOf(todo) : [];
+    document.querySelectorAll("#todoWeekdayRow .chip").forEach((el) => {
+      el.classList.toggle("selected", weekdays.indexOf(el.getAttribute("data-weekday")) !== -1);
+    });
+
+    const r = todoReminderOf(todo);
+    const remindOn = document.getElementById("todoRemindEnabled");
+    if (remindOn) remindOn.checked = r.enabled;
+    let matched = false;
+    document.querySelectorAll('input[name="todoRemindOffset"]').forEach((el) => {
+      const v = el.value;
+      const on = v !== "custom" && Number(v) === r.offsetMinutes;
+      el.checked = on;
+      if (on) matched = true;
+    });
+    if (!matched) {
+      const custom = document.querySelector('input[name="todoRemindOffset"][value="custom"]');
+      if (custom) custom.checked = true;
+      const customMin = document.getElementById("todoCustomMin");
+      if (customMin) customMin.value = String(r.offsetMinutes);
+    }
+    const targetEl = document.getElementById("todoRemindTarget");
+    if (targetEl) targetEl.value = r.target || "both";
+
+    todoComposerUI();
+  }
+
+  function startTodoEdit(id) {
+    const todo = state.todos[id];
+    if (!todo) return;
+    editingTodoId = id;
+    todoComposerOpen = true;
+    fillTodoForm(todo);
+    paintTodoComposer();
+    renderTodos();
+    const card = document.getElementById("todoComposerCard");
+    if (card && card.scrollIntoView) {
+      try { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { card.scrollIntoView(); }
+    }
+    const input = document.getElementById("todoInput");
+    if (input && input.focus) {
+      try { input.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  // 알림 예약에 영향을 주는 값들만 모아 비교한다 (제목만 바뀌면 예약을 다시 걸지 않는다).
+  function todoScheduleKey(todo) {
+    const r = todoReminderOf(todo);
+    return [
+      todoDayNumberOf(todo), todoTimeStr(todo), todoIsAllDay(todo) ? "all" : "time",
+      todoRepeatOf(todo), todoWeekdaysOf(todo).slice().sort().join(","),
+      r.enabled ? "on" : "off", r.offsetMinutes, r.target || "both",
+    ].join("|");
+  }
+
+  async function saveTodo() {
     const input = document.getElementById("todoInput");
     const text = input.value.trim();
-    if (!text) return;
+    const isEdit = !!(editingTodoId && state.todos[editingTodoId]);
+    if (!text) {
+      if (isEdit) await appAlert("할 일 내용을 적어 주세요.");
+      return;
+    }
     const dateEl = document.getElementById("todoDate");
     const timeEl = document.getElementById("todoTime");
     const allDayEl = document.getElementById("todoAllDay");
@@ -4480,31 +4746,45 @@
     const targetEl = document.getElementById("todoRemindTarget");
     const target = targetEl ? targetEl.value : "both";
 
-    input.value = "";
-    const id = genId();
-    const item = {
+    const fields = {
       text,
-      done: false,
-      author: state.me,
-      created_at: nowIso(),
       dueDate,
       time,
       allDay,
       repeat,
       weekdays: repeat === "weekly" ? weekdays : [],
       reminder: { enabled, offsetMinutes, target },
-      lastScheduledFor: "",
     };
+
+    let id;
+    let item;
+    if (isEdit) {
+      const prev = state.todos[editingTodoId];
+      id = editingTodoId;
+      const scheduleChanged = todoScheduleKey(prev) !== todoScheduleKey(fields);
+      item = Object.assign({}, prev, fields);
+      item.lastScheduledFor = (!enabled || scheduleChanged) ? "" : (prev.lastScheduledFor || "");
+    } else {
+      id = genId();
+      item = Object.assign({ done: false, author: state.me, created_at: nowIso(), lastScheduledFor: "" }, fields);
+    }
+
+    input.value = "";
     state.todos[id] = item;
+    editingTodoId = null;
+    todoComposerOpen = false;
+    if (!isEdit) todoComposerReset();
+    else todoFormResetAll();
+    paintTodoComposer();
     renderAll();
     try {
       await dbRequest("/todos/" + id, "PUT", item);
     } catch (e) {
-      appAlert("할 일을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
+      appAlert(isEdit ? "할 일을 수정하지 못했어요. 인터넷 연결을 확인해 주세요." : "할 일을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
     }
     if (item.reminder.enabled) {
       scheduleTodoReminders();
-      // 이미 지나 버린 회차에만 걸린 알림이라면 미리 일려준다.
+      // 이미 지나 버린 회차에만 걸린 알림이라면 미리 알려준다.
       const nowMs = Date.now();
       let upcoming = null;
       let fromMs = nowMs;
@@ -4518,11 +4798,16 @@
         appAlert("이 할 일은 날짜·시각이 이미 지나서 알림이 가지 않아요.\n앞으로의 날짜로 다시 넣으면 그때 알려 드릴게요.");
       }
     }
-    todoComposerReset();
   }
-  document.getElementById("todoAddBtn").addEventListener("click", addTodo);
+  document.getElementById("todoAddBtn").addEventListener("click", saveTodo);
   document.getElementById("todoInput").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); addTodo(); }
+    if (e.key === "Enter") { e.preventDefault(); saveTodo(); }
+  });
+  document.getElementById("todoComposerToggle").addEventListener("click", () => {
+    setTodoComposerOpen(!todoComposerOpen);
+  });
+  document.getElementById("todoEditCancelBtn").addEventListener("click", () => {
+    cancelTodoEdit();
   });
   document.getElementById("todoRepeat").addEventListener("change", () => {
     if (document.getElementById("todoRepeat").value === "weekly") todoPickWeekdayFromDate();
@@ -4539,6 +4824,7 @@
     el.addEventListener("click", () => el.classList.toggle("selected"));
   });
   todoComposerUI();
+  paintTodoComposer();
 
   async function sendChat() {
     const input = document.getElementById("chatInput");
