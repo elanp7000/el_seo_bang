@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="엘서방" />
   <title>엘서방</title>
-  <link rel="manifest" href="manifest.json?v=26" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=26" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=26" />
+  <link rel="manifest" href="manifest.json?v=27" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=27" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=27" />
   <style>
     :root {
       --bg: #FAF7F2;
@@ -1815,11 +1815,68 @@
     .coupon-thumb-preview {
       display: block;
       width: 100%;
-      max-height: 160px;
-      object-fit: cover;
+      max-height: 240px;
+      object-fit: contain;
+      background: #fff;
       border-radius: 10px;
       border: 1px solid var(--border);
       margin-top: 7px;
+    }
+    /* 📷 사진 먼저 올리는 칸 (맨 위) */
+    .coupon-photo-box {
+      border: 1px dashed var(--border);
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+    .coupon-photo-box.has-image {
+      border-style: solid;
+      background: #fff;
+    }
+    .coupon-photo-hint {
+      margin-top: 7px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      word-break: keep-all;
+    }
+    .coupon-scan-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-top: 7px;
+    }
+    .coupon-scan-state {
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--accent);
+      word-break: keep-all;
+    }
+    .coupon-scan-state.done { color: #2E7D46; }
+    .coupon-scan-state.warn { color: var(--text-muted); font-weight: 600; }
+    .coupon-scan-state.working::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: cpScanPulse 1s ease-in-out infinite;
+      vertical-align: 1px;
+    }
+    @keyframes cpScanPulse {
+      0%, 100% { opacity: .25; transform: scale(.85); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+    .coupon-field-autofilled {
+      animation: cpFilledGlow 1.4s ease-out 1;
+    }
+    @keyframes cpFilledGlow {
+      0% { background: var(--accent-soft); border-color: var(--accent); }
+      100% { background: var(--surface); }
     }
     .home-coupon-strip {
       width: 100%;
@@ -2047,6 +2104,23 @@
         <button id="couponSheetClose" class="coupon-sheet-x" type="button" aria-label="닫기">✕</button>
       </div>
       <div class="coupon-form-field">
+        <label class="field-label">쿠폰 사진</label>
+        <div id="cpPhotoBox" class="coupon-photo-box">
+          <div class="coupon-file-row">
+            <button id="cpImageBtn" class="coupon-act" type="button">📷 사진 넣기</button>
+            <button id="cpImageClear" class="coupon-act ghost" type="button" style="display:none;">사진 빼기</button>
+            <span id="cpImageState" style="font-size:11.5px; color:var(--text-muted);"></span>
+          </div>
+          <div id="cpPhotoHint" class="coupon-photo-hint">사진을 먼저 넣으면 쿠폰명·가게·번호·유효기간을 사진에서 읽어 채워 드려요. 읽은 값은 고쳐도 돼요.</div>
+          <img id="cpImagePreview" class="coupon-thumb-preview" alt="쿠폰 사진 미리보기" style="display:none;" />
+          <div id="cpScanRow" class="coupon-scan-row" style="display:none;">
+            <span id="cpScanState" class="coupon-scan-state working" role="status" aria-live="polite"></span>
+            <button id="cpScanRetry" class="coupon-act ghost" type="button" style="display:none;">🔍 다시 읽기</button>
+          </div>
+        </div>
+        <input id="cpImageInput" type="file" accept="image/*" style="display:none;" />
+      </div>
+      <div class="coupon-form-field">
         <label class="field-label" for="cpTitle">쿠폰명</label>
         <input id="cpTitle" class="text-input" type="text" maxlength="80" placeholder="예: HOT 아메리카노 R" />
       </div>
@@ -2073,16 +2147,6 @@
       <div class="coupon-form-field">
         <label class="field-label" for="cpMemo">메모</label>
         <textarea id="cpMemo" class="text-input" rows="2" maxlength="300" placeholder="사용 조건, 매장 주문 시 제시 등"></textarea>
-      </div>
-      <div class="coupon-form-field">
-        <label class="field-label">사진 (선택)</label>
-        <div class="coupon-file-row">
-          <button id="cpImageBtn" class="coupon-act" type="button">📷 사진 넣기</button>
-          <button id="cpImageClear" class="coupon-act ghost" type="button" style="display:none;">사진 빼기</button>
-          <span id="cpImageState" style="font-size:11.5px; color:var(--text-muted);"></span>
-        </div>
-        <input id="cpImageInput" type="file" accept="image/*" style="display:none;" />
-        <img id="cpImagePreview" class="coupon-thumb-preview" alt="쿠폰 사진 미리보기" style="display:none;" />
       </div>
       <div id="cpErr" class="auth-err"></div>
       <div class="modal-actions">
@@ -2271,7 +2335,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v26";
+  const APP_VERSION = "v27";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -3237,10 +3301,7 @@
         couponImages[id] = dataUrl;
         delete couponImageFailed[id];
         if (forPreview && couponEditingId === id) {
-          const preview = document.getElementById("cpImagePreview");
-          preview.src = dataUrl;
-          preview.style.display = "block";
-          document.getElementById("cpImageClear").style.display = "";
+          cpShowPreview(dataUrl);
           document.getElementById("cpImageState").textContent = "저장된 사진";
         }
         renderCoupons();
@@ -3321,9 +3382,9 @@
             return canvas.toDataURL("image/jpeg", quality);
           };
           try {
-            let out = encode(1200, 0.85);
-            if (out.length > 1400000) out = encode(1200, 0.72);
-            if (out.length > 1400000) out = encode(900, 0.68);
+            let out = encode(1200, 0.88);
+            if (out.length > 1400000) out = encode(1200, 0.75);
+            if (out.length > 1400000) out = encode(1000, 0.7);
             resolve(out);
           } catch (err) {
             reject(err);
@@ -3370,6 +3431,488 @@
     });
   }
 
+  /* ===== 🔍 쿠폰 사진 자동 읽기 (BarcodeDetector + Tesseract.js) =====
+     사진을 넣으면 미리보기를 바로 띄우고, 브라우저 안에서만 읽어
+     비어 있는 칸(또는 지난번 자동으로 채운 칸)을 채운다.
+     읽기가 실패해도 수동 입력·저장에는 전혀 지장이 없다. */
+  const CP_TESS_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  const CP_FIELD_LABEL = { title: "쿠폰명", brand: "가게", expiry: "유효기간", code: "쿠폰번호", source: "받은 곳", memo: "메모" };
+  let cpAutoFilled = { title: false, brand: false, expiry: false, code: false, source: false, memo: false };
+  let cpScanSeq = 0;
+  let cpTessPromise = null;
+  let cpTessWorker = null;
+  let cpTessIdleTimer = null;
+  let cpTessUnavailable = false;
+
+  const CP_BRANDS = [
+    { name: "투썸플레이스", keys: ["투썸플레이스", "투썸"] },
+    { name: "스타벅스", keys: ["스타벅스", "스벅"] },
+    { name: "메가커피", keys: ["메가커피", "메가엠지씨커피", "메가엠지씨"] },
+    { name: "컴포즈커피", keys: ["컴포즈커피", "컴포즈"] },
+    { name: "이디야", keys: ["이디야커피", "이디야"] },
+    { name: "빽다방", keys: ["빽다방"] },
+    { name: "배스킨라빈스", keys: ["배스킨라빈스", "베스킨라빈스", "배스킨", "베스킨"] },
+    { name: "파리바게뜨", keys: ["파리바게뜨", "파리바게트"] },
+    { name: "뚜레쥬르", keys: ["뚜레쥬르"] },
+    { name: "공차", keys: ["공차"] },
+    { name: "할리스", keys: ["할리스커피", "할리스"] },
+    { name: "GS25", keys: ["GS25", "지에스25"] },
+    { name: "CU", keys: ["CU편의점", "CU"] },
+    { name: "세븐일레븐", keys: ["세븐일레븐"] },
+    { name: "이마트24", keys: ["이마트24"] },
+    { name: "올리브영", keys: ["올리브영"] },
+    { name: "교촌치킨", keys: ["교촌치킨", "교촌"] },
+    { name: "BHC", keys: ["BHC"] },
+    { name: "BBQ", keys: ["BBQ"] },
+    { name: "배달의민족", keys: ["배달의민족", "배민"] },
+    { name: "요기요", keys: ["요기요"] },
+    { name: "쿠팡이츠", keys: ["쿠팡이츠"] },
+  ];
+
+  function cpCompact(s) {
+    return String(s || "").replace(/[\s\u00a0·\-_.:：,()（）\[\]]/g, "").toUpperCase();
+  }
+
+  function cpFileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("READ_FAIL"));
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function cpPad2(n) { return String(n).padStart(2, "0"); }
+
+  function cpValidYmd(y, m, d) {
+    y = Number(y); m = Number(m); d = Number(d);
+    if (!(y >= 2000 && y <= 2100) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return "";
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return "";
+    return `${y}-${cpPad2(m)}-${cpPad2(d)}`;
+  }
+
+  function cpParseDateIn(s) {
+    if (!s) return "";
+    let m = String(s).match(/(20\d{2})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})\s*일?/);
+    if (m) { const v = cpValidYmd(m[1], m[2], m[3]); if (v) return v; }
+    m = String(s).match(/(?<!\d)(\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})(?!\d)/);
+    if (m) { const v = cpValidYmd(2000 + Number(m[1]), m[2], m[3]); if (v) return v; }
+    return "";
+  }
+
+  function cpFindExpiry(text) {
+    const plain = String(text || "").replace(/\u00a0/g, " ");
+    const labelRe = /(유효\s*기간|사용\s*기간|사용\s*기한|유효\s*기한|사용\s*일자|기한)\s*[:：]?/g;
+    let mm;
+    while ((mm = labelRe.exec(plain))) {
+      const win = plain.slice(mm.index, mm.index + 60);
+      const v = cpParseDateIn(win);
+      if (v) return v;
+    }
+    return cpParseDateIn(plain);
+  }
+
+  function cpFindCode(text, barcode) {
+    const plain = String(text || "").replace(/\u00a0/g, " ");
+    const cands = [];
+    const bc = String(barcode || "").replace(/\D/g, "");
+    if (bc.length >= 8 && bc.length <= 24) cands.push({ v: bc, score: 200 + bc.length });
+    const labeled = /(쿠폰\s*번호|바코드\s*번호|바코드|쿠폰\s*코드|승인\s*번호|번호)\s*[:：]?\s*((?:\d[\s\-]?){8,24})/g;
+    let m;
+    while ((m = labeled.exec(plain))) {
+      const v = String(m[2]).replace(/\D/g, "");
+      if (v.length >= 8 && v.length <= 24) cands.push({ v, score: 100 + Math.min(v.length, 20) });
+    }
+    const runs = plain.match(/\d(?:[\s\-]?\d){7,23}/g) || [];
+    for (const r of runs) {
+      const v = r.replace(/\D/g, "");
+      if (v.length >= 10 && v.length <= 20) cands.push({ v, score: 40 + v.length });
+    }
+    if (!cands.length) return "";
+    cands.sort((a, b) => b.score - a.score || b.v.length - a.v.length);
+    return cands[0].v;
+  }
+
+  function cpFindBrand(text) {
+    const flat = cpCompact(text);
+    if (!flat) return "";
+    let best = null;
+    for (const b of CP_BRANDS) {
+      for (const k of b.keys) {
+        const kk = cpCompact(k);
+        if (!kk || flat.indexOf(kk) === -1) continue;
+        if (!best || kk.length > best.len) best = { name: b.name, len: kk.length };
+      }
+    }
+    return best ? best.name : "";
+  }
+
+  function cpCleanTitle(title, brand) {
+    let t = String(title || "").replace(/\s+/g, " ").trim();
+    t = t.replace(/^[-•·*:：\s]+/, "").replace(/[\s,;:：]+$/, "");
+    t = t.replace(/\s*까지$/, "").trim();
+    if (brand) {
+      const compactT = cpCompact(t);
+      const compactB = cpCompact(brand);
+      if (compactB && compactT.indexOf(compactB) === 0) {
+        let need = compactB.length, cut = 0;
+        for (let i = 0; i < t.length && need > 0; i++) {
+          if (!/\s/.test(t[i])) need--;
+          cut = i + 1;
+        }
+        const rest = t.slice(cut).replace(/^[\s:：\-–—]+/, "").trim();
+        if (rest) t = rest;
+      }
+    }
+    return t.slice(0, 80).trim();
+  }
+
+  function cpFindTitle(lines, brand) {
+    const labelRe = /^(?:[-•·*]\s*)?(?:상품\s*명|품\s*명|상품|쿠폰\s*명|쿠폰\s*이름|제\s*목)\s*[:：]\s*(.*)$/;
+    const stopRe = /^(?:[-•·*]\s*)?(?:상품\s*명|품\s*명|쿠폰\s*번호|바코드|사용\s*기간|유효\s*기간|사용\s*기한|사용\s*방법|이용\s*방법|유의\s*사항|주의\s*사항|문의|받은\s*곳|발\.?급)/;
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(labelRe);
+      if (!m) continue;
+      let title = m[1].trim();
+      for (let j = i + 1; j < lines.length && title.length < 70; j++) {
+        const nx = lines[j].trim();
+        if (!nx) break;
+        if (stopRe.test(nx)) break;
+        if (nx.length > 40) break;
+        title += " " + nx;
+      }
+      const cleaned = cpCleanTitle(title, brand);
+      if (cleaned) return cleaned;
+    }
+    const kw = /(아메리카노|라떼|커피|치킨|피자|버거|세트|쿠키|케이크|빵|도넛|마카롱|에이드|주스|스무디|샌드위치|김밥|떡볶이|순살|콜라|사이다|생수|상품권|기프티콘|교환권|할인권|무료|1\+1|아이스|핫|HOT|ICE|R\b)/i;
+    const skip = /(쿠폰\s*번호|바코드|사용\s*기간|유효\s*기간|사용\s*방법|이용\s*방법|유의|안녕|감사|당첨|축하|발송|MMS|문자|이벤트|관심|사랑|부탁|전력|공사)/;
+    for (const ln of lines) {
+      const t = ln.replace(/^[-•·*]\s*/, "").trim();
+      if (t.length < 2 || t.length > 60) continue;
+      if (skip.test(t)) continue;
+      if (kw.test(t)) return cpCleanTitle(t, brand);
+    }
+    return "";
+  }
+
+  function cpFindSource(text) {
+    const c = cpCompact(text);
+    if (!c) return "";
+    let org = "";
+    if (c.indexOf("한국전력공사") !== -1 || c.indexOf("한전") !== -1) org = "한국전력공사";
+    else if (c.indexOf("한국가스공사") !== -1 || c.indexOf("가스공사") !== -1) org = "한국가스공사";
+    else if (c.indexOf("카카오톡") !== -1 || c.indexOf("카카오") !== -1) org = "카카오톡";
+    else if (c.indexOf("네이버") !== -1) org = "네이버";
+    const isQuiz = /퀴즈/.test(text);
+    const isEvent = /이벤트/.test(text);
+    if (org === "카카오톡" || org === "네이버") return org;
+    if (org && isQuiz) return org + " 퀴즈";
+    if (org && isEvent) return org + " 이벤트";
+    if (org) return org;
+    if (isQuiz) return "퀴즈";
+    if (isEvent) return "이벤트";
+    return "";
+  }
+
+  function cpTrimMemo(memo) {
+    let m = String(memo || "").replace(/\s+/g, " ").trim();
+    // "...보여주세요." 처럼 안내 문장이 끝나면 뒤에 붙은 다른 인사말·화면 글자는 버린다.
+    const endRe = /(주세요|주십시오|하세요|바랍니다|됩니다|주시기 바랍니다|부탁드립니다)[.!。]?/;
+    const mm = m.match(endRe);
+    if (mm && mm.index + mm[0].length >= 8) {
+      m = m.slice(0, mm.index + mm[0].length).trim();
+    }
+    return m.replace(/[\s\^~*]+$/, "").slice(0, 300).trim();
+  }
+
+  function cpFindMemo(text) {
+    const plain = String(text || "").replace(/\u00a0/g, " ").replace(/\r/g, "");
+    const lines = plain.split("\n").map((l) => l.replace(/\s+/g, " ").trim());
+    const labelRe = /^(?:[-•·*]\s*)?(?:사용\s*방법|사용\s*법|이용\s*방법|이용\s*안내|유의\s*사항|주의\s*사항)\s*[:：]?\s*(.*)$/;
+    const stopRe = /^(?:[-•·*]\s*)?(?:상품\s*명|품\s*명|쿠폰\s*번호|바코드|사용\s*기간|유효\s*기간|사용\s*기한|받은\s*곳|문의|앞으로도|감사합니다|부탁드립니다|고객\s*센터)/;
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(labelRe);
+      if (!m) continue;
+      const parts = [];
+      if (m[1]) parts.push(m[1]);
+      for (let j = i + 1; j < lines.length; j++) {
+        const t = lines[j];
+        if (!t) break;
+        if (stopRe.test(t)) break;
+        parts.push(t);
+        if (parts.join(" ").length > 300) break;
+      }
+      const memo = cpTrimMemo(parts.join(" ").replace(/\s+/g, " "));
+      if (memo) return memo;
+    }
+    return "";
+  }
+
+  function cpParseCouponText(text, barcode) {
+    const plain = String(text || "").replace(/\u00a0/g, " ").replace(/[|｜]/g, " ");
+    const lines = plain.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim());
+    const brand = cpFindBrand(plain);
+    return {
+      brand,
+      title: cpFindTitle(lines, brand),
+      expiry: cpFindExpiry(plain),
+      code: cpFindCode(plain, barcode),
+      source: cpFindSource(plain),
+      memo: cpFindMemo(plain),
+    };
+  }
+
+  function cpFillField(id, key, value) {
+    if (!value) return false;
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const cur = String(el.value || "").trim();
+    if (cur && !cpAutoFilled[key]) return false; // 사용자가 직접 적은 값은 건드리지 않는다.
+    if (cur === String(value)) { cpAutoFilled[key] = true; return false; }
+    el.value = value;
+    cpAutoFilled[key] = true;
+    el.classList.remove("coupon-field-autofilled");
+    void el.offsetWidth;
+    el.classList.add("coupon-field-autofilled");
+    setTimeout(() => { try { el.classList.remove("coupon-field-autofilled"); } catch (e) {} }, 1800);
+    return true;
+  }
+
+  function cpApplyParsed(p) {
+    const filled = [];
+    if (cpFillField("cpTitle", "title", p.title)) filled.push(CP_FIELD_LABEL.title);
+    if (cpFillField("cpBrand", "brand", p.brand)) filled.push(CP_FIELD_LABEL.brand);
+    if (cpFillField("cpExpiry", "expiry", p.expiry)) filled.push(CP_FIELD_LABEL.expiry);
+    if (cpFillField("cpCode", "code", p.code)) filled.push(CP_FIELD_LABEL.code);
+    if (cpFillField("cpSource", "source", p.source)) filled.push(CP_FIELD_LABEL.source);
+    if (cpFillField("cpMemo", "memo", p.memo)) filled.push(CP_FIELD_LABEL.memo);
+    return filled;
+  }
+
+  function cpScanUI(text, mode) {
+    const row = document.getElementById("cpScanRow");
+    const st = document.getElementById("cpScanState");
+    if (!row || !st) return;
+    row.style.display = "flex";
+    st.textContent = text || "";
+    st.className = "coupon-scan-state" + (mode ? " " + mode : "");
+  }
+
+  function cpResetScanUI() {
+    const row = document.getElementById("cpScanRow");
+    if (row) row.style.display = "none";
+    const st = document.getElementById("cpScanState");
+    if (st) { st.textContent = ""; st.className = "coupon-scan-state working"; }
+    const retry = document.getElementById("cpScanRetry");
+    if (retry) retry.style.display = "none";
+  }
+
+  function cpShowPreview(dataUrl) {
+    const preview = document.getElementById("cpImagePreview");
+    const box = document.getElementById("cpPhotoBox");
+    const hint = document.getElementById("cpPhotoHint");
+    if (dataUrl) {
+      preview.src = dataUrl;
+      preview.style.display = "block";
+      document.getElementById("cpImageClear").style.display = "";
+      if (hint) hint.style.display = "none";
+      if (box) box.classList.add("has-image");
+    } else {
+      preview.style.display = "none";
+      preview.removeAttribute("src");
+      document.getElementById("cpImageClear").style.display = "none";
+      if (hint) hint.style.display = "";
+      if (box) box.classList.remove("has-image");
+    }
+  }
+
+  function cpWithTimeout(promise, ms, label) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error(label || "TIMEOUT")), ms);
+      Promise.resolve(promise).then(
+        (v) => { clearTimeout(t); resolve(v); },
+        (e) => { clearTimeout(t); reject(e); }
+      );
+    });
+  }
+
+  function cpLoadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("SCRIPT_LOAD_FAIL"));
+      document.head.appendChild(s);
+      setTimeout(() => reject(new Error("SCRIPT_TIMEOUT")), 20000);
+    });
+  }
+
+  function cpEnsureTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (cpTessUnavailable) return Promise.reject(new Error("TESSERACT_UNAVAILABLE"));
+    if (!cpTessPromise) {
+      cpTessPromise = cpLoadScript(CP_TESS_CDN)
+        .then(() => {
+          if (!window.Tesseract) throw new Error("TESSERACT_MISSING");
+          return window.Tesseract;
+        })
+        .catch((err) => {
+          cpTessPromise = null;
+          cpTessUnavailable = true;
+          throw err;
+        });
+    }
+    return cpTessPromise;
+  }
+
+  function cpTouchTessIdle() {
+    if (cpTessIdleTimer) clearTimeout(cpTessIdleTimer);
+    cpTessIdleTimer = setTimeout(() => {
+      const w = cpTessWorker;
+      cpTessWorker = null;
+      if (w && w.terminate) { try { w.terminate(); } catch (e) {} }
+    }, 120000);
+  }
+
+  async function cpGetWorker() {
+    const T = await cpEnsureTesseract();
+    if (cpTessWorker) { cpTouchTessIdle(); return cpTessWorker; }
+    const worker = await cpWithTimeout(
+      T.createWorker("kor+eng", 1, {
+        langPath: "https://tessdata.projectnaptha.com/4.0.0_fast",
+        errorHandler: (e) => { try { console.warn("[cp-ocr]", (e && e.message) || e); } catch (_) {} },
+      }),
+      90000,
+      "WORKER_TIMEOUT"
+    );
+    cpTessWorker = worker;
+    cpTouchTessIdle();
+    return worker;
+  }
+
+  function cpLoadedImage(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("LOAD_FAIL"));
+      img.src = dataUrl;
+    });
+  }
+
+  // 바코드·QR을 먼저 읽어 본다(지원하는 브라우저에서만, 실패해도 무해).
+  async function cpDetectBarcode(dataUrl) {
+    if (typeof window.BarcodeDetector !== "function") return "";
+    let formats;
+    try {
+      const supported = await window.BarcodeDetector.getSupportedFormats();
+      const wanted = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix", "pdf417", "aztec"];
+      formats = (supported || []).filter((f) => wanted.indexOf(f) !== -1);
+    } catch (e) {
+      formats = null;
+    }
+    let detector;
+    try {
+      detector = formats && formats.length ? new window.BarcodeDetector({ formats }) : new window.BarcodeDetector();
+    } catch (e) {
+      return "";
+    }
+    const img = await cpLoadedImage(dataUrl);
+    const codes = await detector.detect(img);
+    const vals = (codes || []).map((c) => String(c.rawValue || "")).filter(Boolean);
+    vals.sort((a, b) => b.replace(/\D/g, "").length - a.replace(/\D/g, "").length);
+    return vals[0] || "";
+  }
+
+  // OCR용으로 글자가 잘 보이게 키우고 대비를 올린다(저장되는 사진은 건드리지 않음).
+  function cpPreparedCanvas(dataUrl, maxSide) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (!w || !h) throw new Error("EMPTY_IMAGE");
+          const scale = Math.min(2, (maxSide || 2200) / Math.max(w, h));
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const image = ctx.getImageData(0, 0, w, h);
+          const px = image.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+            let v = (g - 128) * 1.45 + 128;
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+            px[i] = px[i + 1] = px[i + 2] = v;
+          }
+          ctx.putImageData(image, 0, 0);
+          resolve(canvas);
+        } catch (e) {
+          reject(e);
+        }
+      };
+      img.onerror = () => reject(new Error("LOAD_FAIL"));
+      img.src = dataUrl;
+    });
+  }
+
+  async function cpRunScan(src) {
+    if (!src) return;
+    const token = ++cpScanSeq;
+    cpAutoFilled = { title: false, brand: false, expiry: false, code: false, source: false, memo: false };
+    document.getElementById("cpScanRetry").style.display = "none";
+    cpScanUI("🔍 사진에서 쿠폰 정보를 읽고 있어요…", "working");
+    const barcodeP = cpDetectBarcode(src).catch(() => "");
+    let text = "";
+    let ocrFailed = false;
+    try {
+      const canvas = await cpPreparedCanvas(src, 2200);
+      if (token !== cpScanSeq) return;
+      cpScanUI("🔍 사진 글자를 읽는 중이에요… (처음엔 읽기 도구를 받아 와서 조금 걸려요)", "working");
+      const worker = await cpGetWorker();
+      if (token !== cpScanSeq) return;
+      const res = await cpWithTimeout(worker.recognize(canvas), 90000, "OCR_TIMEOUT");
+      text = (res && res.data && res.data.text) || "";
+    } catch (e) {
+      ocrFailed = true;
+      cpTessUnavailable = false; // 다음에 다시 시도할 수 있게 둔다.
+    }
+    const barcode = await barcodeP;
+    if (token !== cpScanSeq) return;
+    cpTouchTessIdle();
+    let filled = [];
+    let found = [];
+    try {
+      const parsed = cpParseCouponText(text, barcode);
+      ["title", "brand", "expiry", "code", "source", "memo"].forEach((k) => {
+        if (parsed[k]) found.push(CP_FIELD_LABEL[k]);
+      });
+      filled = cpApplyParsed(parsed);
+    } catch (e) {
+      filled = [];
+      found = [];
+    }
+    const retry = document.getElementById("cpScanRetry");
+    if (filled.length) {
+      cpScanUI("✅ 사진에서 읽은 값으로 입력칸을 채웠어요 (" + filled.join("·") + "). 맞는지 한 번만 봐 주세요.", "done");
+    } else if (found.length) {
+      cpScanUI("✅ 사진에서 쿠폰 정보(" + found.join("·") + ")를 읽었어요. 입력칸에 이미 같은 값이 들어 있어요.", "done");
+    } else if (ocrFailed) {
+      cpScanUI("사진 글자를 읽지 못했어요. 아래에 직접 적어 주세요.", "warn");
+    } else {
+      cpScanUI("사진에서 쿠폰 정보를 찾지 못했어요. 아래에 직접 적어 주세요.", "warn");
+    }
+    if (retry) retry.style.display = "";
+  }
+
   function openCouponSheet(id) {
     const c = (id && state.coupons[id]) || null;
     couponEditingId = c ? id : null;
@@ -3384,16 +3927,14 @@
     document.getElementById("cpMemo").value = c ? c.memo || "" : "";
     document.getElementById("cpErr").textContent = "";
     document.getElementById("cpImageInput").value = "";
-    const preview = document.getElementById("cpImagePreview");
-    preview.style.display = "none";
-    preview.removeAttribute("src");
-    document.getElementById("cpImageClear").style.display = "none";
+    cpScanSeq++;
+    cpAutoFilled = { title: false, brand: false, expiry: false, code: false, source: false, memo: false };
+    cpResetScanUI();
+    cpShowPreview(null);
     document.getElementById("cpImageState").textContent = "";
     if (c && c.hasImage) {
       if (couponImages[id]) {
-        preview.src = couponImages[id];
-        preview.style.display = "block";
-        document.getElementById("cpImageClear").style.display = "";
+        cpShowPreview(couponImages[id]);
         document.getElementById("cpImageState").textContent = "저장된 사진";
       } else {
         document.getElementById("cpImageState").textContent = "저장된 사진 불러오는 중...";
@@ -3409,6 +3950,9 @@
     couponEditingId = null;
     couponPendingImage = null;
     couponPendingImageCleared = false;
+    cpScanSeq++;
+    cpAutoFilled = { title: false, brand: false, expiry: false, code: false, source: false, memo: false };
+    cpResetScanUI();
   }
 
   async function saveCouponFromSheet() {
@@ -5057,27 +5601,49 @@
     if (!file) return;
     const stateEl = document.getElementById("cpImageState");
     stateEl.textContent = "사진 담는 중...";
+    cpScanSeq++;
+    cpResetScanUI();
     try {
+      // 저장되는 사진은 원본 그대로(최대 1200px, 품질 0.88) 보관한다.
       const dataUrl = await compressCouponImage(file);
       couponPendingImage = dataUrl;
       couponPendingImageCleared = false;
-      const preview = document.getElementById("cpImagePreview");
-      preview.src = dataUrl;
-      preview.style.display = "block";
-      document.getElementById("cpImageClear").style.display = "";
+      cpShowPreview(dataUrl);
       stateEl.textContent = "새 사진 · 저장을 눌러야 들어가요";
+      // 읽기는 원본 파일로 따로 한다(미리보기·저장 사진은 훼손하지 않음).
+      let ocrSrc = dataUrl;
+      try {
+        const raw = await cpFileToDataUrl(file);
+        if (raw) ocrSrc = raw;
+      } catch (err) {}
+      cpRunScan(ocrSrc);
     } catch (err) {
       stateEl.textContent = "";
       appAlert("사진을 읽지 못했어요. 다른 사진으로 다시 해 주세요.");
     }
   });
+  document.getElementById("cpScanRetry").addEventListener("click", async () => {
+    if (!couponPendingImage) return;
+    cpTessUnavailable = false;
+    cpScanSeq++;
+    cpResetScanUI();
+    cpAutoFilled = { title: false, brand: false, expiry: false, code: false, source: false, memo: false };
+    cpRunScan(couponPendingImage);
+  });
+  // 손으로 고친 칸은 다음 사진 읽기가 덮어쓰지 않는다.
+  ["cpTitle", "cpBrand", "cpExpiry", "cpCode", "cpSource", "cpMemo"].forEach((id) => {
+    const el = document.getElementById(id);
+    const key = id.slice(2).toLowerCase();
+    el.addEventListener("input", () => { cpAutoFilled[key] = false; });
+    el.addEventListener("change", () => { cpAutoFilled[key] = false; });
+  });
   document.getElementById("cpImageClear").addEventListener("click", () => {
     couponPendingImage = null;
     couponPendingImageCleared = !!(couponEditingId && state.coupons[couponEditingId] && state.coupons[couponEditingId].hasImage);
-    const preview = document.getElementById("cpImagePreview");
-    preview.style.display = "none";
-    preview.removeAttribute("src");
-    document.getElementById("cpImageClear").style.display = "none";
+    cpScanSeq++;
+    cpResetScanUI();
+    cpShowPreview(null);
+    document.getElementById("cpImageInput").value = "";
     document.getElementById("cpImageState").textContent = couponPendingImageCleared ? "사진 빼기 · 저장하면 지워져요" : "";
   });
 
