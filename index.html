@@ -11,6 +11,7 @@
   <link rel="manifest" href="manifest.json?v=27" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=27" />
   <link rel="apple-touch-icon" href="icon-192.png?v=27" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg: #FAF7F2;
@@ -1390,6 +1391,14 @@
       font-weight: 600;
     }
     .msg-row.mine .msg-file-card { background: rgba(255, 255, 255, 0.18); }
+    .gphotos-bar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0}
+    .gphotos-btn{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+    .gphotos-btn.connected{background:var(--green-soft);border-color:var(--green)}
+    .gphotos-btn:disabled{opacity:.5;cursor:default}
+    .gphotos-status{font-size:11.5px;color:var(--text-muted);line-height:1.35;min-width:0}
+    .gphotos-progress{font-size:12px;font-weight:700;color:var(--accent);padding:0 12px;background:var(--surface);flex-shrink:0}
+    .gphotos-progress:not(:empty){padding:5px 12px}
+    .msg-photos-link{display:inline-block;margin-top:6px;font-size:12px;font-weight:800}
 
     .anniv-card {
       background: var(--surface);
@@ -2409,6 +2418,11 @@
 
     <section id="panel-chat" class="panel">
       <div id="chatList" class="chat-list"></div>
+      <div class="gphotos-bar">
+        <button id="gphotosConnectBtn" class="gphotos-btn" type="button">📷 구글 포토 연결</button>
+        <span id="gphotosStatus" class="gphotos-status">연결 안 됨 · 엘엔프 계정으로 연결하세요. 다른 계정으로 연결하면 그 계정에 올라갑니다.</span>
+      </div>
+      <div id="gphotosProgress" class="gphotos-progress" aria-live="polite"></div>
       <div class="chat-composer">
         <button id="chatAttachBtn" class="chat-attach-btn" type="button" title="사진·파일 첨부">+</button>
         <button id="chatEmojiBtn" class="chat-attach-btn chat-emoji-btn" type="button" title="이모티콘">😊</button>
@@ -2437,7 +2451,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v36";
+  const APP_VERSION = "v37";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -5066,6 +5080,7 @@
         m.text || "",
         m.fileRef || "",
         m.fileRef ? (chatFileCache[m.fileRef] ? 1 : 0) : "",
+        m.photosUrl || "",
       ]),
     ]);
     if (sig === lastChatSig && list.childNodes.length) {
@@ -5086,14 +5101,25 @@
         const cached = chatFileCache[m.fileRef];
         if (cached === undefined) loadChatFile(m.fileRef);
         const isImg = m.fileType && m.fileType.startsWith("image/");
+        const isVideo = m.fileType && m.fileType.startsWith("video/");
+        const photosUrl = (typeof m.photosUrl === "string" && m.photosUrl.startsWith("https://")) ? m.photosUrl : "";
         if (isImg) {
           inner = cached
             ? `<img class="msg-img" src="${cached}" alt="${escapeHtml(m.fileName || "사진")}" data-chat-img="${escapeHtml(m.fileRef)}" />`
             : `<div style="font-size:12px; opacity:0.8;">📷 사진 불러오는 중...</div>`;
+        } else if (isVideo) {
+          inner = photosUrl
+            ? `<a class="msg-file-card" href="${escapeHtml(photosUrl)}" target="_blank" rel="noopener"><span>🎬</span><span>${escapeHtml(m.fileName || "영상")} (${formatFileSize(m.fileSize)})</span></a>`
+            : cached
+              ? `<a class="msg-file-card" href="${cached}" download="${escapeHtml(m.fileName || "file")}"><span>🎬</span><span>${escapeHtml(m.fileName || "영상")} (${formatFileSize(m.fileSize)})</span></a>`
+              : `<div style="font-size:12px; opacity:0.8;">🎬 ${escapeHtml(m.fileName || "영상")} 불러오는 중...</div>`;
         } else {
           inner = cached
             ? `<a class="msg-file-card" href="${cached}" download="${escapeHtml(m.fileName || "file")}"><span>📎</span><span>${escapeHtml(m.fileName || "파일")} (${formatFileSize(m.fileSize)})</span></a>`
             : `<div style="font-size:12px; opacity:0.8;">📎 ${escapeHtml(m.fileName || "파일")} 불러오는 중...</div>`;
+        }
+        if (photosUrl && !isVideo) {
+          inner += `<div><a class="msg-photos-link" href="${escapeHtml(photosUrl)}" target="_blank" rel="noopener">📷 구글 포토 원본 보기</a></div>`;
         }
         if (m.text) inner += `<div style="margin-top:6px;">${linkify(m.text)}</div>`;
       } else {
@@ -6327,13 +6353,267 @@
     if (ev.target.closest && (ev.target.closest("#chatEmojiPicker") || ev.target.closest("#chatEmojiBtn"))) return;
     closeEmojiPicker();
   });
+  /* ===== 📷 구글 포토 원본 업로드 =====
+     엘엔프 계정으로 연결하면 사진·영상 원본을 구글 포토 "엘서방" 앨범에 올리고,
+     톡방에는 축소 미리보기와 원본 링크만 남긴다. 토큰은 메모리에만 둔다. */
+  const GPHOTOS_CLIENT_ID = "608870026613-ogo80ql5ihg2v12b2utgn550o3qevc7o.apps.googleusercontent.com";
+  const GPHOTOS_SCOPE = "https://www.googleapis.com/auth/photoslibrary.appendonly https://www.googleapis.com/auth/photoslibrary.readonly.appcreateddata";
+  const GPHOTOS_ALBUM_TITLE = "엘서방";
+  const GPHOTOS_ALBUM_KEY = "esb_gphotos_album_id";
+  const GPHOTOS_SHARE_NOTICE_KEY = "esb_gphotos_share_notice_shown";
+  const GPHOTOS_VIDEO_MAX = 2 * 1024 * 1024 * 1024; // 포토 한도(20GB)보다 보수적으로 2GB
+  let gphotosToken = "";
+  let gphotosTokenExpiry = 0;
+  let gphotosTokenClient = null;
+  let gphotosExpiryTimer = null;
+
+  /* GPHOTOS_CORE_START */
+  function gphotosIsMedia(file) {
+    return !!(file && file.type && (file.type.startsWith("image/") || file.type.startsWith("video/")));
+  }
+  function gphotosUploadHeaders(token, file) {
+    return {
+      "Authorization": "Bearer " + token,
+      "Content-type": "application/octet-stream",
+      "X-Goog-Upload-Content-Type": (file && file.type) || "application/octet-stream",
+      "X-Goog-Upload-Protocol": "raw",
+    };
+  }
+  function gphotosBatchCreateBody(albumId, fileName, uploadToken, description) {
+    const item = { simpleMediaItem: { fileName: fileName || "file", uploadToken } };
+    if (description) item.description = description;
+    return { albumId, newMediaItems: [item] };
+  }
+  function gphotosFindAlbumInList(albums, title) {
+    return (albums || []).find((a) => a && a.title === title && a.id) || null;
+  }
+  function gphotosParseBatchCreate(json) {
+    const result = json && json.newMediaItemResults && json.newMediaItemResults[0];
+    if (!result) throw new Error("GPHOTOS_EMPTY_RESULT");
+    if (result.status && result.status.message && result.status.message !== "Success" && !result.mediaItem) {
+      throw new Error("GPHOTOS_CREATE_FAIL: " + result.status.message);
+    }
+    const media = result.mediaItem || {};
+    if (!media.id || !media.productUrl) throw new Error("GPHOTOS_NO_MEDIA_ITEM");
+    return { mediaItemId: media.id, productUrl: media.productUrl };
+  }
+  // deps: { token, fetchImpl, uploadBytes(file, token, onProgress)->Promise<uploadToken>,
+  //         storage: {get(k), set(k,v), remove(k)}, onProgress(text), caption }
+  async function gphotosUploadCore(file, deps) {
+    const api = "https://photoslibrary.googleapis.com/v1";
+    const authHeaders = { "Authorization": "Bearer " + deps.token };
+    const jsonHeaders = Object.assign({ "Content-type": "application/json" }, authHeaders);
+    async function fetchJson(url, options) {
+      const res = await deps.fetchImpl(url, options);
+      if (res.status === 401) { const e = new Error("GPHOTOS_UNAUTHORIZED"); e.status = 401; throw e; }
+      if (!res.ok) { const e = new Error("GPHOTOS_HTTP_" + res.status); e.status = res.status; throw e; }
+      return res.json();
+    }
+    async function findOrCreateAlbum() {
+      let pageToken = "";
+      for (let page = 0; page < 20; page++) {
+        const url = api + "/albums?pageSize=50" + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
+        const data = await fetchJson(url, { headers: authHeaders });
+        const found = gphotosFindAlbumInList(data.albums, GPHOTOS_ALBUM_TITLE);
+        if (found) return { id: found.id, created: false };
+        pageToken = data.nextPageToken || "";
+        if (!pageToken) break;
+      }
+      const created = await fetchJson(api + "/albums", {
+        method: "POST", headers: jsonHeaders,
+        body: JSON.stringify({ album: { title: GPHOTOS_ALBUM_TITLE } }),
+      });
+      if (!created.id) throw new Error("GPHOTOS_ALBUM_CREATE_FAIL");
+      return { id: created.id, created: true };
+    }
+    async function attempt(albumId, albumCreated) {
+      if (deps.onProgress) deps.onProgress("구글 포토에 원본 올리는 중…");
+      const uploadToken = await deps.uploadBytes(file, deps.token, deps.onProgress);
+      if (!uploadToken) throw new Error("GPHOTOS_NO_UPLOAD_TOKEN");
+      if (deps.onProgress) deps.onProgress("구글 포토 앨범에 담는 중…");
+      let data;
+      try {
+        data = await fetchJson(api + "/mediaItems:batchCreate", {
+          method: "POST", headers: jsonHeaders,
+          body: JSON.stringify(gphotosBatchCreateBody(albumId, file.name, uploadToken, deps.caption || "")),
+        });
+      } catch (err) {
+        // 앨범이 지워진 경우에만 표시해 두고, 그때만 앨범을 다시 찾는다.
+        if (err && (err.status === 400 || err.status === 404)) err.albumStale = true;
+        throw err;
+      }
+      const parsed = gphotosParseBatchCreate(data);
+      return Object.assign(parsed, { albumId, albumCreated: !!albumCreated });
+    }
+    const cachedId = deps.storage.get(GPHOTOS_ALBUM_KEY) || "";
+    if (cachedId) {
+      try {
+        return await attempt(cachedId, false);
+      } catch (err) {
+        if (!err || !err.albumStale) throw err;
+        // 저장해 둔 앨범이 지워졌을 수 있다. 한 번만 앨범을 다시 찾아 재시도한다.
+        deps.storage.remove(GPHOTOS_ALBUM_KEY);
+      }
+    }
+    const album = await findOrCreateAlbum();
+    deps.storage.set(GPHOTOS_ALBUM_KEY, album.id);
+    return attempt(album.id, album.created);
+  }
+  /* GPHOTOS_CORE_END */
+
+  function gphotosConnected() {
+    return !!gphotosToken && Date.now() < gphotosTokenExpiry - 60000;
+  }
+  function paintGphotosStatus() {
+    const btn = document.getElementById("gphotosConnectBtn");
+    const status = document.getElementById("gphotosStatus");
+    if (!btn || !status) return;
+    if (gphotosConnected()) {
+      btn.textContent = "📷 구글 포토 연결됨";
+      btn.classList.add("connected");
+      status.textContent = "연결됨 · 사진·영상 원본이 구글 포토 “엘서방” 앨범에 올라갑니다.";
+    } else {
+      btn.textContent = "📷 구글 포토 연결";
+      btn.classList.remove("connected");
+      status.textContent = gphotosToken
+        ? "연결이 만료됐어요 · 다시 연결해 주세요. 엘엔프 계정으로 연결하세요."
+        : "연결 안 됨 · 엘엔프 계정으로 연결하세요. 다른 계정으로 연결하면 그 계정에 올라갑니다.";
+    }
+  }
+  function setGphotosProgress(text) {
+    const el = document.getElementById("gphotosProgress");
+    if (el) el.textContent = text || "";
+  }
+  function waitForGis(timeoutMs) {
+    return new Promise((resolve) => {
+      const started = Date.now();
+      (function check() {
+        if (window.google && google.accounts && google.accounts.oauth2) return resolve(true);
+        if (Date.now() - started > timeoutMs) return resolve(false);
+        setTimeout(check, 150);
+      })();
+    });
+  }
+  async function connectGooglePhotos() {
+    const btn = document.getElementById("gphotosConnectBtn");
+    if (btn) btn.disabled = true;
+    try {
+      if (!(await waitForGis(6000))) {
+        await appAlert("구글 연결 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+        return;
+      }
+      if (!gphotosTokenClient) {
+        gphotosTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GPHOTOS_CLIENT_ID,
+          scope: GPHOTOS_SCOPE,
+          callback: (resp) => {
+            if (btn) btn.disabled = false;
+            if (resp && resp.access_token) {
+              gphotosToken = resp.access_token;
+              gphotosTokenExpiry = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+              if (gphotosExpiryTimer) clearTimeout(gphotosExpiryTimer);
+              gphotosExpiryTimer = setTimeout(paintGphotosStatus, Math.max(1000, gphotosTokenExpiry - Date.now() - 59000));
+              paintGphotosStatus();
+            } else {
+              paintGphotosStatus();
+              appAlert("구글 포토 연결이 완료되지 않았어요. 다시 눌러 연결해 주세요.");
+            }
+          },
+          error_callback: () => {
+            if (btn) btn.disabled = false;
+            paintGphotosStatus();
+            appAlert("구글 포토 연결이 취소됐거나 실패했어요. 다시 눌러 연결해 주세요.");
+          },
+        });
+      }
+      gphotosTokenClient.requestAccessToken({ prompt: gphotosToken ? "" : "consent" });
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      paintGphotosStatus();
+      appAlert("구글 포토 연결을 시작하지 못했어요. 다시 눌러 주세요.");
+    }
+  }
+  function gphotosUploadBytes(file, token, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "https://photoslibrary.googleapis.com/v1/uploads");
+      const headers = gphotosUploadHeaders(token, file);
+      Object.keys(headers).forEach((k) => xhr.setRequestHeader(k, headers[k]));
+      xhr.upload.onprogress = (ev) => {
+        if (onProgress && ev.lengthComputable && ev.total > 0) {
+          onProgress("구글 포토에 원본 올리는 중… " + Math.round((ev.loaded / ev.total) * 100) + "%");
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status === 401) { const e = new Error("GPHOTOS_UNAUTHORIZED"); e.status = 401; reject(e); return; }
+        if (xhr.status < 200 || xhr.status >= 300) { const e = new Error("GPHOTOS_UPLOAD_HTTP_" + xhr.status); e.status = xhr.status; reject(e); return; }
+        resolve(String(xhr.responseText || "").trim());
+      };
+      xhr.onerror = () => reject(new Error("GPHOTOS_UPLOAD_NETWORK"));
+      xhr.send(file);
+    });
+  }
+  async function uploadToGooglePhotos(file, caption) {
+    try {
+      return await gphotosUploadCore(file, {
+        token: gphotosToken,
+        fetchImpl: (url, options) => fetch(url, options),
+        uploadBytes: gphotosUploadBytes,
+        storage: {
+          get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+          set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+          remove: (k) => { try { localStorage.removeItem(k); } catch (e) {} },
+        },
+        onProgress: setGphotosProgress,
+        caption: caption || "",
+      });
+    } catch (err) {
+      if (err && err.status === 401) {
+        gphotosTokenExpiry = 0;
+        paintGphotosStatus();
+      }
+      throw err;
+    } finally {
+      setGphotosProgress("");
+    }
+  }
+  document.getElementById("gphotosConnectBtn").addEventListener("click", connectGooglePhotos);
+  paintGphotosStatus();
+
   // 사진·파일 한 개를 톡방으로 보낸다. 첨부 버튼과 공유 대상이 함께 쓴다.
   // 성공하면 true, 실패하면 안내를 띄우고 false.
   async function sendChatFile(file, caption) {
     if (!file) return false;
+    const isImage = !!(file.type && file.type.startsWith("image/"));
+    const isVideo = !!(file.type && file.type.startsWith("video/"));
+    const photosConnected = gphotosConnected();
+    if (isVideo && !photosConnected && file.size > 2 * 1024 * 1024) {
+      await appAlert("파일은 2MB 이하만 첨부할 수 있어요. 구글 포토를 연결하면 영상 원본을 올릴 수 있어요.");
+      return false;
+    }
+    if (isVideo && photosConnected && file.size > GPHOTOS_VIDEO_MAX) {
+      await appAlert("영상은 2GB 이하만 구글 포토로 올릴 수 있어요.");
+      return false;
+    }
+    // 구글 포토가 연결되어 있으면 사진·영상 원본을 먼저 올린다. 실패하면 기존 방식으로 폴백한다.
+    let photosInfo = null;
+    let photosFailed = false;
+    if ((isImage || isVideo) && photosConnected) {
+      try {
+        photosInfo = await uploadToGooglePhotos(file, caption);
+      } catch (err) {
+        photosFailed = true;
+        if (isVideo && file.size > 2 * 1024 * 1024) {
+          await appAlert("구글 포토 업로드에 실패해 영상을 보내지 못했어요. 연결 상태를 확인하고 다시 붙여 주세요.");
+          return false;
+        }
+      }
+    }
     let dataUrl = "";
-    if (file.type && file.type.startsWith("image/")) {
+    if (isImage) {
       dataUrl = await compressImageFile(file);
+    } else if (isVideo && photosInfo) {
+      dataUrl = ""; // 영상은 미리보기 없이 🎬 카드와 구글 포토 링크로 보여 준다
     } else {
       if (file.size > 2 * 1024 * 1024) {
         await appAlert("파일은 2MB 이하만 첨부할 수 있어요.");
@@ -6348,7 +6628,7 @@
     }
     const id = genId();
     const fileRef = "cf_" + id;
-    chatFileCache[fileRef] = dataUrl;
+    if (dataUrl) chatFileCache[fileRef] = dataUrl;
     await dbRequest("/chat_files/" + fileRef, "PUT", { dataUrl, fileName: file.name, fileType: file.type || "application/octet-stream", fileSize: file.size || 0 });
     const msg = {
       text: caption || "",
@@ -6359,6 +6639,11 @@
       author: state.me,
       created_at: nowIso()
     };
+    if (photosInfo) {
+      msg.photosId = photosInfo.mediaItemId;
+      msg.photosUrl = photosInfo.productUrl;
+      msg.photosAlbum = GPHOTOS_ALBUM_TITLE;
+    }
     state.messages[id] = msg;
     pendingMessages[id] = { msg, confirmed: false };
     renderChat(true);
@@ -6378,6 +6663,16 @@
       pendingMessages[id] = { msg, confirmed: true, until: Date.now() + PENDING_GRACE_MS };
     }
     notifyPartnerOfNewChat();
+    if (photosFailed) {
+      appAlert("구글 포토 업로드에 실패해서 축소본만 보냈어요. 연결 상태를 확인해 주세요.");
+    } else if (photosInfo && photosInfo.albumCreated) {
+      let shown = false;
+      try { shown = localStorage.getItem(GPHOTOS_SHARE_NOTICE_KEY) === "1"; } catch (e) {}
+      if (!shown) {
+        try { localStorage.setItem(GPHOTOS_SHARE_NOTICE_KEY, "1"); } catch (e) {}
+        appAlert("구글 포토에 “엘서방” 앨범을 만들었어요.\n구글 포토 앱에서 “엘서방” 앨범을 서책방님께 한 번 공유해 주세요. 그 뒤에 올리는 사진·영상도 함께 보실 수 있어요.");
+      }
+    }
     return true;
   }
   document.getElementById("chatFileInput").addEventListener("change", async (e) => {
