@@ -493,6 +493,7 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    .tab-btn[data-tab="todos"] { flex: 1.7 1 0; }
     .tab-btn.active {
       color: var(--accent);
       border-bottom-color: var(--accent);
@@ -1033,13 +1034,14 @@
     .cal-chip.kind-todo{background:var(--accent-soft);color:var(--accent)}
     .cal-chip.kind-memo{background:var(--surface-soft);color:var(--text-muted)}
     .cal-chip.done{opacity:.45;text-decoration:line-through}
+    .cal-chip.kind-anniv{background:#FFF1D6;color:#9A6700;border:1px solid #F3D38A}
     .cal-more{font-size:9.5px;color:var(--text-muted);font-weight:700;padding-left:3px}
     .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 8px}
     .cal-day-title{font-size:15px;font-weight:900}
     .cal-add-day{border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
     .todo-memo{font-size:13px;color:var(--text-muted);white-space:pre-wrap;word-break:break-word;margin-top:4px}
     .kind-badge{background:var(--surface-soft);font-weight:700}
-    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--sky)}.cal-dot.kind-todo{background:var(--accent)}.cal-dot.kind-memo{background:var(--text-muted)}.cal-dot.done{opacity:.35}}
+    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--sky)}.cal-dot.kind-todo{background:var(--accent)}.cal-dot.kind-memo{background:var(--text-muted)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.done{opacity:.35}}
     @media(min-width:421px){.cal-dots{display:none}}
 
     .del-btn {
@@ -2086,10 +2088,9 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" data-tab="shopping" type="button">🛒 살 것 <span id="cntShopping" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="todos" type="button">🗓️ 캘린더 <span id="cntTodos" class="tab-count">0</span></button>
+      <button class="tab-btn" data-tab="todos" type="button">📅 캘린더 <span id="cntTodos" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
-      <button class="tab-btn" data-tab="anniv" type="button">📅 기념일</button>
     </nav>
   </header>
 
@@ -2336,6 +2337,20 @@
           </div>
         </div>
         <div id="todoList"></div>
+        <div class="section-header"><span>📅 기념일</span></div>
+
+        <div class="composer-card">
+          <div class="input-row" style="margin-bottom:8px;">
+            <input id="annivTitle" class="text-input" type="text" maxlength="60" placeholder="기념일 이름 (예: 결혼기념일, 여행)" />
+          </div>
+          <div class="input-row">
+            <select id="annivYear" class="text-input" style="flex:1.2; padding:10px 8px;"></select>
+            <select id="annivMonth" class="text-input" style="flex:1; padding:10px 8px;"></select>
+            <select id="annivDay" class="text-input" style="flex:1; padding:10px 8px;"></select>
+            <button id="annivAddBtn" class="primary-btn" type="button">추가</button>
+          </div>
+        </div>
+        <div id="annivList"></div>
       </div>
     </section>
 
@@ -2351,22 +2366,6 @@
       </div>
     </section>
 
-    <section id="panel-anniv" class="panel">
-      <div class="scroll-area">
-        <div class="composer-card">
-          <div class="input-row" style="margin-bottom:8px;">
-            <input id="annivTitle" class="text-input" type="text" maxlength="60" placeholder="기념일 이름 (예: 결혼기념일, 여행)" />
-          </div>
-          <div class="input-row">
-            <select id="annivYear" class="text-input" style="flex:1.2; padding:10px 8px;"></select>
-            <select id="annivMonth" class="text-input" style="flex:1; padding:10px 8px;"></select>
-            <select id="annivDay" class="text-input" style="flex:1; padding:10px 8px;"></select>
-            <button id="annivAddBtn" class="primary-btn" type="button">추가</button>
-          </div>
-        </div>
-        <div id="annivList"></div>
-      </div>
-    </section>
     <section id="panel-coupons" class="panel">
       <div class="scroll-area">
         <div class="coupon-composer">
@@ -2384,7 +2383,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v30";
+  const APP_VERSION = "v31";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4457,6 +4456,26 @@
     });
   }
 
+  // 기념일은 원래 날짜의 월·일에 매년 반복해서 표시한다 (2월 29일은 평년에 2월 28일).
+  function annivOccursOn(a, day) {
+    const p = String((a && a.date_str) || "").split("-");
+    if (p.length !== 3) return false;
+    const info = dayInfo(day);
+    const m = Number(p[1]), d = Number(p[2]);
+    if (info.m === m && info.d === d) return true;
+    if (m === 2 && d === 29 && info.m === 2 && info.d === 28) {
+      const leap = (info.y % 4 === 0 && info.y % 100 !== 0) || info.y % 400 === 0;
+      return !leap;
+    }
+    return false;
+  }
+  function annivsOnDay(day) {
+    const annivs = arrFromObj(state.anniversaries, (a, b) => (a.date_str || "").localeCompare(b.date_str || ""));
+    const primary = getPrimaryAnniv(annivs);
+    return annivs.filter((a) => annivOccursOn(a, day))
+      .map((a) => Object.assign({}, a, { _isPrimary: !!(primary && primary.id === a.id) }));
+  }
+
   function renderTodos() {
     const list = document.getElementById("todoList");
     const calEl = document.getElementById("calendarView");
@@ -4473,12 +4492,16 @@
       const day = startDay + i;
       const info = dayInfo(day);
       const items = todosOnDay(all, day);
-      const chips = items.slice(0, 2).map((t) =>
-        `<span class="cal-chip kind-${todoKindOf(t)} ${t.done ? "done" : ""}">${escapeHtml(t.text || "")}</span>`).join("");
-      const dots = items.slice(0, 4).map((t) =>
-        `<span class="cal-dot kind-${todoKindOf(t)} ${t.done ? "done" : ""}"></span>`).join("");
-      cells += `<button type="button" class="cal-day ${info.m !== calCursor.m ? "other" : ""} ${day === today ? "today" : ""} ${day === calSelectedDay ? "selected" : ""} ${info.wd === "sun" ? "sun" : info.wd === "sat" ? "sat" : ""}" data-cal-day="${day}" aria-label="${info.m}월 ${info.d}일${items.length ? ", 항목 " + items.length + "건" : ""}">
-        <span class="cal-num">${info.d}</span>${chips}${items.length > 2 ? `<span class="cal-more">+${items.length - 2}건</span>` : ""}<span class="cal-dots">${dots}</span>
+      const dayAnnivs = annivsOnDay(day);
+      const totalCount = items.length + dayAnnivs.length;
+      const chipItems = dayAnnivs.map((a) => ({ text: (a._isPrimary ? "⭐ " : "📅 ") + (a.title || ""), kind: "anniv", done: false }))
+        .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done })));
+      const chips = chipItems.slice(0, 2).map((t) =>
+        `<span class="cal-chip kind-${t.kind} ${t.done ? "done" : ""}">${escapeHtml(t.text)}</span>`).join("");
+      const dots = chipItems.slice(0, 4).map((t) =>
+        `<span class="cal-dot kind-${t.kind} ${t.done ? "done" : ""}"></span>`).join("");
+      cells += `<button type="button" class="cal-day ${info.m !== calCursor.m ? "other" : ""} ${day === today ? "today" : ""} ${day === calSelectedDay ? "selected" : ""} ${info.wd === "sun" ? "sun" : info.wd === "sat" ? "sat" : ""}" data-cal-day="${day}" aria-label="${info.m}월 ${info.d}일${totalCount ? ", 항목 " + totalCount + "건" : ""}">
+        <span class="cal-num">${info.d}</span>${chips}${totalCount > 2 ? `<span class="cal-more">+${totalCount - 2}건</span>` : ""}<span class="cal-dots">${dots}</span>
       </button>`;
     }
     if (calEl) {
@@ -4521,6 +4544,7 @@
     const selInfo = dayInfo(calSelectedDay);
     const selLabel = (calSelectedDay === today ? "오늘 · " : "") + selInfo.m + "월 " + selInfo.d + "일(" + WD_KR[selInfo.wd] + ")";
     const dayItems = todosOnDay(all, calSelectedDay);
+    const selAnnivs = annivsOnDay(calSelectedDay);
     const upcoming = all.filter((t) => !t.done).map((t) => {
       const occ = nextTodoOccurrence(t, dayStartMs(today, 0, 0));
       return { t, occ };
@@ -4554,8 +4578,22 @@
         <div class="cal-day-title">${selLabel}</div>
         <button type="button" class="cal-add-day" id="calAddDayBtn">＋ 이 날에 추가</button>
       </div>`;
+    html += selAnnivs.map((a) => {
+      const origYear = Number(String(a.date_str || "").slice(0, 4));
+      const years = origYear ? selInfo.y - origYear : 0;
+      return `<div class="anniv-card">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <span style="font-size:18px;">${a._isPrimary ? "⭐" : "📅"}</span>
+          <div style="min-width:0;">
+            <div class="anniv-title">${escapeHtml(a.title || "")}${years > 0 ? " · " + years + "주년" : ""}</div>
+            <div class="anniv-date">기념일 · ${escapeHtml(a.date_str || "")} · 매년 반복${a._isPrimary ? " · 대표" : ""}</div>
+          </div>
+        </div>
+        <span class="anniv-dday">${calcDday(a.date_str)}</span>
+      </div>`;
+    }).join("");
     html += dayItems.length ? dayItems.map(cardHtml).join("")
-      : '<div class="empty">이 날은 아직 비어 있어요.<br/>일정, 할 일, 그날의 기록을 남겨 보세요.</div>';
+      : (selAnnivs.length ? "" : '<div class="empty">이 날은 아직 비어 있어요.<br/>일정, 할 일, 그날의 기록을 남겨 보세요.</div>');
     if (upcoming.length) {
       html += `<div class="section-header"><span>다가오는 일정·할 일</span></div>`;
       html += upcoming.map((x) => cardHtml(x.t)).join("");
@@ -4824,7 +4862,7 @@
           <div class="home-stat-sub">전체 미완료 ${totalUnbought}건</div>
         </button>
         <button class="home-stat-card" id="homeGoTodo" type="button">
-          <div class="home-stat-label">🗓️ 캘린더 · 남은 할 일</div>
+          <div class="home-stat-label">📅 캘린더 · 남은 할 일</div>
           <div class="home-stat-num">${todoOpen.length}건</div>
           <div class="home-stat-sub">${todoOpen.length ? escapeHtml(todoOpen[0].text) : "모두 완료했어요!"}</div>
         </button>
@@ -4856,7 +4894,7 @@
         renderHome();
       });
     });
-    document.getElementById("homeDdayBtn").addEventListener("click", () => switchTab("anniv"));
+    document.getElementById("homeDdayBtn").addEventListener("click", () => switchTab("todos"));
     document.getElementById("homeGoShop").addEventListener("click", () => switchTab("shopping"));
     document.getElementById("homeGoTodo").addEventListener("click", () => switchTab("todos"));
     document.getElementById("homeGoCoupon").addEventListener("click", () => switchTab("coupons"));
@@ -4875,6 +4913,7 @@
   }
 
   function switchTab(tab) {
+    if (tab === "anniv") tab = "todos";
     state.activeTab = tab;
     chatOpenedExplicitly = tab === "chat";
     if (tab !== "chat") closeEmojiPicker();
@@ -5846,7 +5885,8 @@
     document.getElementById("authScreen").style.display = "none";
     document.getElementById("appRoot").style.display = "flex";
     const params = new URLSearchParams(location.search);
-    const wanted = params.get("tab");
+    let wanted = params.get("tab");
+    if (wanted === "anniv") wanted = "todos";
     if (wanted && document.getElementById("panel-" + wanted)) state.activeTab = wanted;
     switchTab(state.activeTab);
     syncFromCloud(true);
