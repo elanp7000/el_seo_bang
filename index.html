@@ -2336,7 +2336,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v28";
+  const APP_VERSION = "v29";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -2931,21 +2931,39 @@
     state.reads = state.reads || {};
     state.reads[key] = latest;
     if (readWriteTimer) clearTimeout(readWriteTimer);
-    readWriteTimer = setTimeout(() => {
-      dbRequest("/reads/" + key, "PUT", state.reads[key]).catch(() => {});
-    }, 350);
+    readWriteTimer = setTimeout(flushChatRead, 350);
     postToWorker({ type: "clear" });
   }
 
-  function chatTabVisible() {
-    const root = document.getElementById("appRoot");
-    return state.activeTab === "chat"
-      && document.visibilityState === "visible"
-      && !!root && root.style.display !== "none";
+  function flushChatRead() {
+    if (readWriteTimer) { clearTimeout(readWriteTimer); readWriteTimer = null; }
+    const key = personKeyOf(state.me);
+    const value = state.reads && state.reads[key];
+    if (value) dbRequest("/reads/" + key, "PUT", value).catch(() => {});
   }
 
-  function refreshChatBadge() {
-    if (chatTabVisible()) markChatRead();
+  window.addEventListener("pagehide", flushChatRead);
+
+  function chatTabRendered() {
+    const root = document.getElementById("appRoot");
+    const panel = document.getElementById("panel-chat");
+    return state.activeTab === "chat"
+      && !!root && root.style.display !== "none"
+      && !!panel && panel.classList.contains("active");
+  }
+
+  function chatTabVisible() {
+    return chatTabRendered() && document.visibilityState === "visible";
+  }
+
+  let chatOpenedExplicitly = false;
+
+  function refreshChatBadge(markRendered = false) {
+    // 톡 탭을 직접 열어 렌더링한 경우(markRendered)에는 visibilityState가
+    // hidden으로 보고되는 환경(자동화 브라우저 등)에서도 읽음으로 기록한다.
+    // 데이터 동기화가 늦게 끝나도 그때 기록되도록 chatOpenedExplicitly를 유지하되,
+    // 화면이 백그라운드로 가면 해제해 새 메시지가 자동으로 읽음 처리되지 않게 한다.
+    if (chatTabVisible() || ((markRendered || chatOpenedExplicitly) && chatTabRendered())) markChatRead();
     const n = unreadCountFor(state.me);
     const cnt = document.getElementById("cntChat");
     if (cnt) {
@@ -4724,6 +4742,7 @@
 
   function switchTab(tab) {
     state.activeTab = tab;
+    chatOpenedExplicitly = tab === "chat";
     if (tab !== "chat") closeEmojiPicker();
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + tab));
@@ -4732,7 +4751,7 @@
       const dateEl = document.getElementById("todoDate");
       if (dateEl && !dateEl.value) dateEl.value = todayKstStr();
     }
-    refreshChatBadge();
+    refreshChatBadge(tab === "chat");
   }
 
   // 앱을 다시 열었을 때는 현상 홈 화면부터 보이게 한다 (1분 이상 백그라운드에 있다 돌아온 경우)
@@ -4740,6 +4759,8 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       hiddenAt = Date.now();
+      chatOpenedExplicitly = false;
+      flushChatRead();
       return;
     }
     if (hiddenAt && Date.now() - hiddenAt > 60000 && state.activeTab !== "home") {
