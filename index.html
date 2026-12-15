@@ -1274,6 +1274,20 @@
     }
     .chat-attach-btn:active { opacity: 0.75; }
     .chat-emoji-btn { font-size: 19px; }
+    .chat-mic-btn { font-size: 17px; }
+    .chat-mic-btn.listening {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #FFFFFF;
+      animation: chatMicPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes chatMicPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chat-mic-btn.listening { animation: none; }
+    }
 
     /* 😊 톡방 이모지 피커 */
     .emoji-picker {
@@ -2362,6 +2376,7 @@
         <div id="chatEmojiPicker" class="emoji-picker" role="dialog" aria-label="이모티콘"></div>
         <input id="chatFileInput" type="file" accept="image/*,*/*" style="display:none;" />
         <textarea id="chatInput" class="chat-input" rows="1" placeholder="모두에게 보낼 메시지..."></textarea>
+        <button id="chatMicBtn" class="chat-attach-btn chat-mic-btn" type="button" title="음성 입력" aria-label="음성 입력" aria-pressed="false">🎤</button>
         <button id="sendBtn" class="primary-btn" type="button">보내기</button>
       </div>
     </section>
@@ -2383,7 +2398,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v31";
+  const APP_VERSION = "v32";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -5597,6 +5612,7 @@
   paintTodoComposer();
 
   async function sendChat() {
+    stopChatVoiceInput();
     const input = document.getElementById("chatInput");
     const text = input.value.trim();
     if (!text) return;
@@ -5638,6 +5654,107 @@
   });
   document.getElementById("chatAttachBtn").addEventListener("click", () => {
     document.getElementById("chatFileInput").click();
+  });
+
+  /* ===== 🎤 톡방 음성 입력 (Web Speech API) ===== */
+  // 말한 내용을 입력창에 텍스트로 넣어 주기만 하고, 자동 전송은 하지 않는다.
+  // 사용자가 확인·수정한 뒤 보내기 버튼을 눌러야 전송된다.
+  const ChatSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let chatRecognition = null;
+  let chatListening = false;
+  let chatVoiceBase = "";
+  let chatVoiceFinal = "";
+
+  function setChatMicListening(on) {
+    chatListening = on;
+    const btn = document.getElementById("chatMicBtn");
+    if (btn) {
+      btn.classList.toggle("listening", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.title = on ? "음성 입력 중단" : "음성 입력";
+      btn.setAttribute("aria-label", on ? "음성 입력 중단" : "음성 입력");
+    }
+    const input = document.getElementById("chatInput");
+    if (input) input.placeholder = on ? "듣고 있어요... 말씀해 주세요" : "모두에게 보낼 메시지...";
+  }
+
+  function stopChatVoiceInput() {
+    if (chatRecognition) {
+      try { chatRecognition.stop(); } catch (e) {}
+    }
+    if (chatListening) setChatMicListening(false);
+  }
+
+  function applyChatVoiceText(interim) {
+    const input = document.getElementById("chatInput");
+    if (!input) return;
+    let prefix = chatVoiceBase;
+    if (prefix && !/[\s]$/.test(prefix) && (chatVoiceFinal || interim)) prefix += " ";
+    let spoken = chatVoiceFinal;
+    if (spoken && interim && !/[\s]$/.test(spoken) && !/^[\s]/.test(interim)) spoken += " ";
+    input.value = prefix + spoken + interim;
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 110) + "px";
+  }
+
+  function startChatVoiceInput() {
+    if (!ChatSpeechRecognition) {
+      appAlert("이 브라우저에서는 음성 입력을 쓸 수 없어요. 크롬 브라우저에서 열어 주세요.");
+      return;
+    }
+    const input = document.getElementById("chatInput");
+    chatVoiceBase = input ? input.value : "";
+    chatVoiceFinal = "";
+    const rec = new ChatSpeechRecognition();
+    rec.lang = "ko-KR";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          if (chatVoiceFinal && !/[\s]$/.test(chatVoiceFinal) && !/^[\s]/.test(transcript)) chatVoiceFinal += " ";
+          chatVoiceFinal += transcript;
+        } else {
+          interim += transcript;
+        }
+      }
+      applyChatVoiceText(interim);
+    };
+    rec.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        appAlert("마이크 사용이 허용되지 않았어요. 브라우저 설정에서 이 사이트의 마이크를 허용해 주세요.");
+      } else if (event.error === "audio-capture") {
+        appAlert("마이크를 찾을 수 없어요. 마이크 연결을 확인해 주세요.");
+      } else if (event.error === "network") {
+        appAlert("음성 인식 연결에 문제가 있어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+      }
+      // no-speech / aborted 는 조용히 종료한다.
+    };
+    rec.onend = () => {
+      chatRecognition = null;
+      setChatMicListening(false);
+      const el = document.getElementById("chatInput");
+      if (el) {
+        try { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
+      }
+    };
+    chatRecognition = rec;
+    try {
+      rec.start();
+      setChatMicListening(true);
+    } catch (e) {
+      chatRecognition = null;
+      setChatMicListening(false);
+      appAlert("음성 입력을 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    }
+  }
+
+  document.getElementById("chatMicBtn").addEventListener("click", () => {
+    if (chatListening) stopChatVoiceInput();
+    else startChatVoiceInput();
   });
 
   /* ===== 😊 톡방 이모지 피커 ===== */
