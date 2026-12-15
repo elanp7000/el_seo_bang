@@ -1,4 +1,4 @@
-const CACHE_NAME = "el-seobang-v29";
+const CACHE_NAME = "el-seobang-v30";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
 self.addEventListener("install", (event) => {

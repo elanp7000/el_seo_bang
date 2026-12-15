@@ -1011,6 +1011,37 @@
       border-color: var(--urgent-border);
     }
 
+
+    /* 🗓️ 캘린더 */
+    .cal-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
+    .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    .cal-title{font-size:17px;font-weight:900}
+    .cal-nav{display:flex;gap:6px}
+    .cal-nav button{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:999px;padding:6px 11px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+    .cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+    .cal-week div{text-align:center;font-size:11px;font-weight:800;color:var(--text-muted);padding:3px 0}
+    .cal-week div:first-child{color:#E05252}.cal-week div:last-child{color:var(--sky)}
+    .cal-day{min-height:58px;border:1px solid transparent;background:transparent;color:var(--text);border-radius:11px;padding:4px 3px;font-family:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+    .cal-day:hover{background:var(--surface-soft)}
+    .cal-day.other{opacity:.35}
+    .cal-day.selected{background:var(--accent-soft);border-color:var(--accent)}
+    .cal-day.today .cal-num{background:var(--accent);color:var(--accent-text)}
+    .cal-num{align-self:flex-start;min-width:21px;height:21px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;padding:0 4px}
+    .cal-day.sun .cal-num{color:#E05252}.cal-day.sat .cal-num{color:var(--sky)}
+    .cal-day.today.sun .cal-num,.cal-day.today.sat .cal-num{color:var(--accent-text)}
+    .cal-chip{font-size:9.5px;line-height:1.25;font-weight:700;border-radius:5px;padding:1px 4px;background:var(--sky-soft);color:var(--sky);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cal-chip.kind-todo{background:var(--accent-soft);color:var(--accent)}
+    .cal-chip.kind-memo{background:var(--surface-soft);color:var(--text-muted)}
+    .cal-chip.done{opacity:.45;text-decoration:line-through}
+    .cal-more{font-size:9.5px;color:var(--text-muted);font-weight:700;padding-left:3px}
+    .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 8px}
+    .cal-day-title{font-size:15px;font-weight:900}
+    .cal-add-day{border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+    .todo-memo{font-size:13px;color:var(--text-muted);white-space:pre-wrap;word-break:break-word;margin-top:4px}
+    .kind-badge{background:var(--surface-soft);font-weight:700}
+    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--sky)}.cal-dot.kind-todo{background:var(--accent)}.cal-dot.kind-memo{background:var(--text-muted)}.cal-dot.done{opacity:.35}}
+    @media(min-width:421px){.cal-dots{display:none}}
+
     .del-btn {
       border: none;
       background: transparent;
@@ -2055,7 +2086,7 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" data-tab="shopping" type="button">🛒 살 것 <span id="cntShopping" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="todos" type="button">✅ 할 일 <span id="cntTodos" class="tab-count">0</span></button>
+      <button class="tab-btn" data-tab="todos" type="button">🗓️ 캘린더 <span id="cntTodos" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
       <button class="tab-btn" data-tab="anniv" type="button">📅 기념일</button>
@@ -2194,10 +2225,11 @@
 
     <section id="panel-todos" class="panel">
       <div class="scroll-area">
+        <div id="calendarView"></div>
         <button id="todoComposerToggle" class="todo-composer-toggle" type="button" aria-expanded="false" aria-controls="todoComposerCard">
           <span class="tct-left">
             <span id="todoComposerToggleIcon" class="tct-icon">＋</span>
-            <span id="todoComposerToggleText" class="tct-text">새 할 일 추가</span>
+            <span id="todoComposerToggleText" class="tct-text">새 일정·할 일·메모 추가</span>
           </span>
           <span class="tct-caret" aria-hidden="true">▾</span>
         </button>
@@ -2207,8 +2239,24 @@
             <button id="todoEditCancelBtn" class="todo-edit-cancel-btn" type="button">취소</button>
           </div>
           <div class="input-row">
-            <input id="todoInput" class="text-input" type="text" maxlength="200" placeholder="할 일 입력 (예: 분리수거, 관리비 확인)" />
+            <input id="todoInput" class="text-input" type="text" maxlength="200" placeholder="제목 입력 (예: 분리수거, 병원, 오늘 있었던 일)" />
             <button id="todoAddBtn" class="primary-btn" type="button">추가</button>
+          </div>
+          <div class="todo-when-row">
+            <label class="todo-field">
+              <span class="todo-field-label">🏷️ 종류</span>
+              <select id="todoKind" class="text-input">
+                <option value="todo">✅ 할 일</option>
+                <option value="event">🗓️ 일정</option>
+                <option value="memo">📝 메모·기록</option>
+              </select>
+            </label>
+          </div>
+          <div class="todo-when-row">
+            <label class="todo-field">
+              <span class="todo-field-label">📝 메모</span>
+              <textarea id="todoMemo" class="text-input" rows="2" maxlength="1000" placeholder="그날 있었던 일이나 남길 기록을 적어 두세요"></textarea>
+            </label>
           </div>
           <div class="todo-when-row">
             <label class="todo-field">
@@ -2336,7 +2384,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v29";
+  const APP_VERSION = "v30";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4377,71 +4425,159 @@
     }
   }
 
-  function renderTodos() {
-    const list = document.getElementById("todoList");
-    const all = arrFromObj(state.todos);
-    if (!all.length) {
-      list.innerHTML = '<div class="empty">등록된 할 일이 없어요.<br/>집안일이나 같이 챙길 일을 적어 보세요!</div>';
-      return;
-    }
+  /* 🗓️ 캘린더 상태: 보고 있는 달과 선택한 날 */
+  let calCursor = null; // {y, m(1-12)}
+  let calSelectedDay = null; // dayNumber
 
-    // 미완료는 날짜·시각이 가까운 순(오늘·지난 것 먼저), 완료는 최근에 한 것 먼저
-    const open = all.filter((t) => !t.done).sort((a, b) => {
-      const va = todoSortValue(a);
-      const vb = todoSortValue(b);
-      if (va !== vb) return va - vb;
+  function todoKindOf(t) {
+    return (t && (t.kind === "event" || t.kind === "memo")) ? t.kind : "todo";
+  }
+  function todoKindLabel(t) {
+    const k = todoKindOf(t);
+    return k === "event" ? "🗓️ 일정" : k === "memo" ? "📝 메모·기록" : "✅ 할 일";
+  }
+  // 이 항목이 해당 날짜에 나타나는가 (반복 포함)
+  function todoOccursOn(t, day) {
+    const base = todoDayNumberOf(t);
+    if (base === null || day < base) return false;
+    const repeat = todoRepeatOf(t);
+    if (repeat === "none") return day === base;
+    if (repeat === "daily") return true;
+    if (repeat === "weekly") return todoWeekdaysOf(t).indexOf(dayInfo(day).wd) !== -1;
+    if (repeat === "monthly") return dayInfo(day).d === dayInfo(base).d;
+    return day === base;
+  }
+  function todosOnDay(all, day) {
+    return all.filter((t) => todoOccursOn(t, day)).sort((a, b) => {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      const aa = todoIsAllDay(a) ? "" : todoTimeStr(a);
+      const bb = todoIsAllDay(b) ? "" : todoTimeStr(b);
+      if (aa !== bb) return aa.localeCompare(bb);
       return (a.created_at || "").localeCompare(b.created_at || "");
     });
-    const done = all.filter((t) => t.done).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
-    let html = "";
+  }
+
+  function renderTodos() {
+    const list = document.getElementById("todoList");
+    const calEl = document.getElementById("calendarView");
+    const all = arrFromObj(state.todos);
+    const today = kstDayOf(Date.now());
+    if (calSelectedDay === null) calSelectedDay = today;
+    if (!calCursor) { const ti = dayInfo(calSelectedDay); calCursor = { y: ti.y, m: ti.m }; }
+
+    /* --- 월 달력 --- */
+    const firstDay = Math.floor(Date.UTC(calCursor.y, calCursor.m - 1, 1) / 86400000);
+    const startDay = firstDay - WD_ORDER.indexOf(dayInfo(firstDay).wd);
+    let cells = "";
+    for (let i = 0; i < 42; i++) {
+      const day = startDay + i;
+      const info = dayInfo(day);
+      const items = todosOnDay(all, day);
+      const chips = items.slice(0, 2).map((t) =>
+        `<span class="cal-chip kind-${todoKindOf(t)} ${t.done ? "done" : ""}">${escapeHtml(t.text || "")}</span>`).join("");
+      const dots = items.slice(0, 4).map((t) =>
+        `<span class="cal-dot kind-${todoKindOf(t)} ${t.done ? "done" : ""}"></span>`).join("");
+      cells += `<button type="button" class="cal-day ${info.m !== calCursor.m ? "other" : ""} ${day === today ? "today" : ""} ${day === calSelectedDay ? "selected" : ""} ${info.wd === "sun" ? "sun" : info.wd === "sat" ? "sat" : ""}" data-cal-day="${day}" aria-label="${info.m}월 ${info.d}일${items.length ? ", 항목 " + items.length + "건" : ""}">
+        <span class="cal-num">${info.d}</span>${chips}${items.length > 2 ? `<span class="cal-more">+${items.length - 2}건</span>` : ""}<span class="cal-dots">${dots}</span>
+      </button>`;
+    }
+    if (calEl) {
+      calEl.innerHTML = `<div class="cal-card">
+        <div class="cal-head">
+          <div class="cal-title">${calCursor.y}년 ${calCursor.m}월</div>
+          <div class="cal-nav">
+            <button type="button" data-cal-nav="-1" aria-label="이전 달">‹</button>
+            <button type="button" data-cal-today="1">오늘</button>
+            <button type="button" data-cal-nav="1" aria-label="다음 달">›</button>
+          </div>
+        </div>
+        <div class="cal-week">${WD_ORDER.map((k) => `<div>${WD_KR[k]}</div>`).join("")}</div>
+        <div class="cal-grid">${cells}</div>
+      </div>`;
+      calEl.querySelectorAll("[data-cal-nav]").forEach((b) => b.addEventListener("click", () => {
+        let m = calCursor.m + Number(b.getAttribute("data-cal-nav"));
+        let y = calCursor.y;
+        if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+        calCursor = { y, m };
+        renderTodos();
+      }));
+      const todayBtn = calEl.querySelector("[data-cal-today]");
+      if (todayBtn) todayBtn.addEventListener("click", () => {
+        calSelectedDay = today;
+        const ti = dayInfo(today); calCursor = { y: ti.y, m: ti.m };
+        renderTodos();
+      });
+      calEl.querySelectorAll("[data-cal-day]").forEach((b) => b.addEventListener("click", () => {
+        calSelectedDay = Number(b.getAttribute("data-cal-day"));
+        const info = dayInfo(calSelectedDay);
+        calCursor = { y: info.y, m: info.m };
+        const dateEl = document.getElementById("todoDate");
+        if (dateEl && !editingTodoId) dateEl.value = dayStrOf(calSelectedDay);
+        renderTodos();
+      }));
+    }
+
+    /* --- 선택한 날 + 다가오는 항목 --- */
+    const selInfo = dayInfo(calSelectedDay);
+    const selLabel = (calSelectedDay === today ? "오늘 · " : "") + selInfo.m + "월 " + selInfo.d + "일(" + WD_KR[selInfo.wd] + ")";
+    const dayItems = todosOnDay(all, calSelectedDay);
+    const upcoming = all.filter((t) => !t.done).map((t) => {
+      const occ = nextTodoOccurrence(t, dayStartMs(today, 0, 0));
+      return { t, occ };
+    }).filter((x) => x.occ !== null).sort((a, b) => a.occ - b.occ).slice(0, 10);
+    const doneRecent = all.filter((t) => t.done)
+      .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 10);
 
     const todoMetaHtml = (t) => {
       const due = todoDueBadge(t);
       const reminder = todoReminderBadge(t);
       const tone = todoDueTone(t);
       return `<div class="item-meta item-meta-wrap">
+        <span class="tag kind-badge">${todoKindLabel(t)}</span>
         ${due ? `<span class="tag due-badge ${tone}">${escapeHtml(due)}</span>` : ""}
         ${reminder ? `<span class="tag remind-badge">${escapeHtml(reminder)}</span>` : ""}
-        <span>${escapeHtml(t.author || "")} · ${escapeHtml((t.created_at || "").slice(5, 10))}</span>
-      </div>`;
+        <span>${escapeHtml(t.author || "")}</span>
+      </div>${t.memo ? `<div class="todo-memo">${escapeHtml(t.memo)}</div>` : ""}`;
     };
-
-    if (open.length) {
-      html += `<div class="section-header"><span>할 일 (${open.length})</span></div>`;
-      html += open.map((t) => `
-        <div class="item-card ${editingTodoId === t.id ? "editing" : ""}">
-          <button class="check-btn" data-todo-toggle="${t.id}" type="button">✓</button>
+    const cardHtml = (t) => `
+        <div class="item-card ${t.done ? "completed" : ""} ${editingTodoId === t.id ? "editing" : ""}">
+          <button class="check-btn" data-todo-toggle="${t.id}" type="button" title="완료 표시">✓</button>
           <div class="item-body" data-todo-toggle="${t.id}">
             <div class="item-title">${escapeHtml(t.text)}</div>
             ${todoMetaHtml(t)}
           </div>
-          <button class="edit-btn" data-todo-edit="${t.id}" type="button" title="할 일 편집" aria-label="할 일 편집">✏️</button>
+          <button class="edit-btn" data-todo-edit="${t.id}" type="button" title="편집" aria-label="편집">✏️</button>
           <button class="del-btn" data-todo-del="${t.id}" type="button">✕</button>
-        </div>
-      `).join("");
-    }
+        </div>`;
 
-    if (done.length) {
-      html += `
-        <div class="section-header">
-          <span>완료한 일 (${done.length})</span>
-          <button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button>
-        </div>
-      `;
-      html += done.map((t) => `
-        <div class="item-card completed ${editingTodoId === t.id ? "editing" : ""}">
-          <button class="check-btn" data-todo-toggle="${t.id}" type="button">✓</button>
-          <div class="item-body" data-todo-toggle="${t.id}">
-            <div class="item-title">${escapeHtml(t.text)}</div>
-            ${todoMetaHtml(t)}
-          </div>
-          <button class="edit-btn" data-todo-edit="${t.id}" type="button" title="할 일 편집" aria-label="할 일 편집">✏️</button>
-          <button class="del-btn" data-todo-del="${t.id}" type="button">✕</button>
-        </div>
-      `).join("");
+    let html = `<div class="cal-day-head">
+        <div class="cal-day-title">${selLabel}</div>
+        <button type="button" class="cal-add-day" id="calAddDayBtn">＋ 이 날에 추가</button>
+      </div>`;
+    html += dayItems.length ? dayItems.map(cardHtml).join("")
+      : '<div class="empty">이 날은 아직 비어 있어요.<br/>일정, 할 일, 그날의 기록을 남겨 보세요.</div>';
+    if (upcoming.length) {
+      html += `<div class="section-header"><span>다가오는 일정·할 일</span></div>`;
+      html += upcoming.map((x) => cardHtml(x.t)).join("");
     }
-
+    if (doneRecent.length) {
+      html += `<div class="section-header"><span>완료·지난 기록</span>
+        <button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button></div>`;
+      html += doneRecent.map(cardHtml).join("");
+    }
     list.innerHTML = html;
+
+    const addDayBtn = document.getElementById("calAddDayBtn");
+    if (addDayBtn) addDayBtn.addEventListener("click", () => {
+      if (editingTodoId) cancelTodoEdit({ keepOpen: true });
+      const dateEl = document.getElementById("todoDate");
+      if (dateEl) dateEl.value = dayStrOf(calSelectedDay);
+      setTodoComposerOpen(true);
+      const card = document.getElementById("todoComposerCard");
+      if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { card.scrollIntoView(); } }
+      const input = document.getElementById("todoInput");
+      if (input && input.focus) { try { input.focus({ preventScroll: true }); } catch (e) {} }
+    });
 
     list.querySelectorAll("[data-todo-toggle]").forEach((el) => {
       el.addEventListener("click", async () => {
@@ -4452,14 +4588,12 @@
         await dbRequest("/todos/" + id + "/done", "PUT", state.todos[id].done);
       });
     });
-
     list.querySelectorAll("[data-todo-edit]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         startTodoEdit(el.getAttribute("data-todo-edit"));
       });
     });
-
     list.querySelectorAll("[data-todo-del]").forEach((el) => {
       el.addEventListener("click", async () => {
         const id = el.getAttribute("data-todo-del");
@@ -4472,7 +4606,6 @@
         await dbRequest("/todos/" + id, "DELETE");
       });
     });
-
     const clearBtn = document.getElementById("clearDoneBtn");
     if (clearBtn) {
       clearBtn.addEventListener("click", async () => {
@@ -4486,6 +4619,7 @@
       });
     }
   }
+
 
   const chatFileCache = {};
   let lastChatSig = "";
@@ -4690,7 +4824,7 @@
           <div class="home-stat-sub">전체 미완료 ${totalUnbought}건</div>
         </button>
         <button class="home-stat-card" id="homeGoTodo" type="button">
-          <div class="home-stat-label">✅ 남은 할 일</div>
+          <div class="home-stat-label">🗓️ 캘린더 · 남은 할 일</div>
           <div class="home-stat-num">${todoOpen.length}건</div>
           <div class="home-stat-sub">${todoOpen.length ? escapeHtml(todoOpen[0].text) : "모두 완료했어요!"}</div>
         </button>
@@ -5008,7 +5142,7 @@
       : Object.values(PERSON_KEY);
     const when = todoDayLabel(occurrenceMs) + (todoIsAllDay(todo) ? " 종일" : " " + todoClock(occurrenceMs));
     const payload = {
-      title: "✅ 할 일 알림",
+      title: "🗓️ 캘린더 알림",
       message: (todo.text || "할 일") + " · " + when + " 일정이에요",
       tags: ["bell"],
       priority: 4,
@@ -5159,20 +5293,20 @@
     if (iconEl) iconEl.textContent = (todoComposerOpen || editing) ? "−" : "＋";
     if (textEl) {
       textEl.textContent = editing
-        ? "할 일 수정 중"
-        : (todoComposerOpen ? "할 일 입력 접기" : "새 할 일 추가");
+        ? "항목 수정 중"
+        : (todoComposerOpen ? "입력 접기" : "새 일정·할 일·메모 추가");
     }
     const banner = document.getElementById("todoEditBanner");
     if (banner) banner.style.display = editing ? "flex" : "none";
     const bannerText = document.getElementById("todoEditBannerText");
     if (bannerText) {
       const cur = editing ? state.todos[editingTodoId] : null;
-      bannerText.textContent = cur ? ("✏️ " + (cur.text || "할 일")) : "✏️ 할 일 수정 중";
+      bannerText.textContent = cur ? ("✏️ " + (cur.text || "항목")) : "✏️ 항목 수정 중";
     }
     const addBtn = document.getElementById("todoAddBtn");
     if (addBtn) addBtn.textContent = editing ? "저장" : "추가";
     const input = document.getElementById("todoInput");
-    if (input) input.placeholder = editing ? "할 일 내용" : "할 일 입력 (예: 분리수거, 관리비 확인)";
+    if (input) input.placeholder = editing ? "제목" : "제목 입력 (예: 분리수거, 병원, 오늘 있었던 일)";
   }
 
   function setTodoComposerOpen(open) {
@@ -5200,6 +5334,10 @@
     if (dateEl) dateEl.value = todayKstStr();
     const timeEl = document.getElementById("todoTime");
     if (timeEl) timeEl.value = "09:00";
+    const kindEl = document.getElementById("todoKind");
+    if (kindEl) kindEl.value = "todo";
+    const memoEl = document.getElementById("todoMemo");
+    if (memoEl) memoEl.value = "";
     todoComposerReset();
   }
 
@@ -5212,6 +5350,10 @@
   function fillTodoForm(todo) {
     const input = document.getElementById("todoInput");
     if (input) input.value = todo.text || "";
+    const kindEl = document.getElementById("todoKind");
+    if (kindEl) kindEl.value = todoKindOf(todo);
+    const memoEl = document.getElementById("todoMemo");
+    if (memoEl) memoEl.value = todo.memo || "";
 
     const day = todoDayNumberOf(todo);
     const dateEl = document.getElementById("todoDate");
@@ -5258,6 +5400,8 @@
     if (!todo) return;
     editingTodoId = id;
     todoComposerOpen = true;
+    const editDay = todoDayNumberOf(todo);
+    if (editDay !== null) { calSelectedDay = editDay; const ci = dayInfo(editDay); calCursor = { y: ci.y, m: ci.m }; }
     fillTodoForm(todo);
     paintTodoComposer();
     renderTodos();
@@ -5286,7 +5430,7 @@
     const text = input.value.trim();
     const isEdit = !!(editingTodoId && state.todos[editingTodoId]);
     if (!text) {
-      if (isEdit) await appAlert("할 일 내용을 적어 주세요.");
+      if (isEdit) await appAlert("제목을 적어 주세요.");
       return;
     }
     const dateEl = document.getElementById("todoDate");
@@ -5295,7 +5439,7 @@
     const repeatEl = document.getElementById("todoRepeat");
     const dueDate = dateEl.value || todayKstStr();
     if (dayNumberOf(dueDate) === null) {
-      await appAlert("할 일 날짜를 달력에서 골라 주세요.");
+      await appAlert("날짜를 달력에서 골라 주세요.");
       dateEl.focus();
       return;
     }
@@ -5327,8 +5471,12 @@
     const targetEl = document.getElementById("todoRemindTarget");
     const target = targetEl ? targetEl.value : "both";
 
+    const kindEl = document.getElementById("todoKind");
+    const memoEl = document.getElementById("todoMemo");
     const fields = {
       text,
+      kind: kindEl ? kindEl.value : "todo",
+      memo: memoEl ? memoEl.value.trim() : "",
       dueDate,
       time,
       allDay,
@@ -5357,6 +5505,8 @@
     if (!isEdit) todoComposerReset();
     else todoFormResetAll();
     paintTodoComposer();
+    calSelectedDay = dayNumberOf(dueDate);
+    if (calSelectedDay !== null) { const ci = dayInfo(calSelectedDay); calCursor = { y: ci.y, m: ci.m }; }
     renderAll();
     try {
       await dbRequest("/todos/" + id, "PUT", item);
