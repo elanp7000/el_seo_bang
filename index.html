@@ -2193,8 +2193,8 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" data-tab="shopping" type="button">🛒 살 것 <span id="cntShopping" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="todos" type="button">📅 캘린더 <span id="cntTodos" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
+      <button class="tab-btn" data-tab="todos" type="button">📅 캘린더</button>
       <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
     </nav>
   </header>
@@ -2497,7 +2497,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v43";
+  const APP_VERSION = "v44";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4351,9 +4351,7 @@
     document.getElementById("chatInput").placeholder = "메시지 입력";
 
     const shopArr = arrFromObj(state.shopping);
-    const todoArr = arrFromObj(state.todos);
     document.getElementById("cntShopping").textContent = shopArr.filter((i) => !i.bought).length;
-    document.getElementById("cntTodos").textContent = todoArr.filter((t) => !t.done).length;
     document.getElementById("cntCoupons").textContent = arrFromObj(state.coupons).filter(couponIsOpen).length;
   }
 
