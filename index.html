@@ -1993,7 +1993,7 @@
   <div class="auth-card">
     <img class="auth-orb" src="icon-192.png" alt="양이와 랑이" />
     <div class="auth-logo">엘서방</div>
-    <div class="auth-sub">양이(엘엔프) · 랑이(서책방) 둘만의 공간</div>
+    <div class="auth-sub">양이(엘엔프) · 랑이(서책방) · 뮤즈 셋의 공간</div>
 
     <div class="auth-tabs">
       <button id="tabLoginMode" class="auth-tab active" type="button">로그인</button>
@@ -2005,8 +2005,9 @@
       <div class="role-row">
         <button class="role-btn selected" data-role="엘엔프" type="button">👩 엘엔프</button>
         <button class="role-btn" data-role="서책방" type="button">👨 서책방</button>
+        <button class="role-btn" data-role="뮤즈" type="button">🧡 뮤즈</button>
       </div>
-      <label class="field-label" for="authInvite">우리 둘 초대 코드</label>
+      <label class="field-label" for="authInvite">우리 셋 초대 코드</label>
       <input id="authInvite" class="text-input" type="text" placeholder="초대 코드 입력" />
     </div>
 
@@ -2278,9 +2279,9 @@
               <div class="todo-target-row">
                 <span class="todo-field-label">받을 사람</span>
                 <select id="todoRemindTarget" class="text-input" title="알림 받을 사람">
-                  <option value="both">둘 다</option>
+                  <option value="both">모두</option>
                   <option value="me">나만</option>
-                  <option value="partner">상대방</option>
+                  <option value="partner">나 빼고 모두</option>
                 </select>
               </div>
             </div>
@@ -2297,7 +2298,7 @@
         <button id="chatEmojiBtn" class="chat-attach-btn chat-emoji-btn" type="button" title="이모티콘">😊</button>
         <div id="chatEmojiPicker" class="emoji-picker" role="dialog" aria-label="이모티콘"></div>
         <input id="chatFileInput" type="file" accept="image/*,*/*" style="display:none;" />
-        <textarea id="chatInput" class="chat-input" rows="1" placeholder="서책방님께 보낼 메시지..."></textarea>
+        <textarea id="chatInput" class="chat-input" rows="1" placeholder="모두에게 보낼 메시지..."></textarea>
         <button id="sendBtn" class="primary-btn" type="button">보내기</button>
       </div>
     </section>
@@ -2335,14 +2336,16 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v27";
+  const APP_VERSION = "v28";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
   const NTFY_BASE = "https://ntfy.sh";
   const NTFY_WEB_PUSH_KEY = "BEMjM0sNxh41x0a6Lz3YaqkJ7AUhZefxsOQgw-at69i0fM1CybVBcj7-QQXf4N_tPCgFnOXdRbQ5jrSrr9Yg9Lc";
   const APP_URL = "https://elanp7000.github.io/el_seo_bang/";
-  const PERSON_KEY = { "엘엔프": "elanp", "서책방": "seochack" };
+  const PERSON_KEY = { "엘엔프": "elanp", "서책방": "seochack", "뮤즈": "muse" };
+  const PERSON_ICON = { "엘엔프": "👩", "서책방": "👨", "뮤즈": "🧡" };
+  const PERSON_NAMES = Object.keys(PERSON_KEY);
 
   const FOLDER_ORDER = [
     { key: "상시 식료품", icon: "🍚" },
@@ -2635,7 +2638,8 @@
         const signed = await firebaseAuthCall("signInWithPassword", { email, password, returnSecureToken: true });
         let name = signed.displayName || "";
         if (!name) {
-          name = email.toLowerCase().includes("king") ? "서책방" : "엘엔프";
+          const lowerEmail = email.toLowerCase();
+          name = lowerEmail.includes("muse") ? "뮤즈" : lowerEmail.includes("king") ? "서책방" : "엘엔프";
         }
         authSession = {
           email,
@@ -2678,8 +2682,7 @@
   // 내 정보·설정 시트
   const meSheetEl = document.getElementById("meSheet");
   function openMeSheet() {
-    const isLm = state.me === "서책방";
-    document.getElementById("meName").textContent = (isLm ? "👨 " : "👩 ") + state.me;
+    document.getElementById("meName").textContent = personLabel(state.me);
     document.getElementById("meEmail").textContent = (authSession && authSession.email) || "로그인 계정";
     refreshPushState();
     meSheetEl.classList.add("open");
@@ -2693,10 +2696,10 @@
   meSheetEl.addEventListener("click", (e) => { if (e.target === meSheetEl) closeMeSheet(); });
   document.getElementById("meInviteLinkBtn").addEventListener("click", async () => {
     const url = `https://elanp7000.github.io/el_seo_bang/?invite=${INVITE_CODE}`;
-    const text = `엘서방 — 양이·랑이 둘만의 살림 앱\n${url}\n(초대 코드 ${INVITE_CODE})`;
+    const text = `엘서방 — 양이·랑이·뮤즈 셋의 살림 앱\n${url}\n(초대 코드 ${INVITE_CODE})`;
     try {
       await navigator.clipboard.writeText(text);
-      appAlert(`초대 링크를 복사했어요. 붙여넣기로 보내면 상대방이 바로 설치할 수 있어요.`);
+      appAlert(`초대 링크를 복사했어요. 붙여넣기로 보내면 받는 분이 바로 설치할 수 있어요.`);
     } catch (err) {
       appAlert(`초대 링크: ${url}`);
     }
@@ -2704,7 +2707,7 @@
   document.getElementById("meInviteBtn").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(INVITE_CODE);
-      appAlert(`초대 코드 ${INVITE_CODE}를 복사했어요. 서책방님께 보내 주세요.`);
+      appAlert(`초대 코드 ${INVITE_CODE}를 복사했어요. 함께 쓸 분께 보내 주세요.`);
     } catch (err) {
       appAlert(`초대 코드는 ${INVITE_CODE}예요.`);
     }
@@ -2831,7 +2834,10 @@
   let readWriteTimer = null;
 
   function personKeyOf(name) { return PERSON_KEY[name] || "elanp"; }
-  function partnerName() { return state.me === "엘엔프" ? "서책방" : "엘엔프"; }
+  function personIcon(name) { return PERSON_ICON[name] || "👩"; }
+  function personLabel(name) { return personIcon(name) + " " + name; }
+  function otherNames(name) { return PERSON_NAMES.filter((n) => n !== (name || state.me)); }
+  function otherKeys(name) { return otherNames(name).map(personKeyOf); }
 
   function b64urlFromBuffer(buf) {
     const bytes = new Uint8Array(buf || new ArrayBuffer(0));
@@ -2859,18 +2865,20 @@
     return s;
   }
 
-  // 두 사람이 함께 쓰는 알림 토픽. DB에 한 번 만들어 두고 둘 다 같은 값을 쓴다.
+  // 세 사람이 함께 쓰는 알림 토픽. 기존 토픽은 그대로 두고, 없는 사람 것만 새로 만든다.
   async function getPushTopics() {
     if (pushCfgCache && pushCfgCache.topics) return pushCfgCache;
     let data = null;
     try { data = await dbRequest("/push/topics"); } catch (e) { data = null; }
-    if (!data || !data.elanp || !data.seochack) {
-      const made = { elanp: "esb-e-" + randToken(14), seochack: "esb-s-" + randToken(14) };
-      try { await dbRequest("/push/topics", "PUT", made); } catch (e) {}
-      try { data = await dbRequest("/push/topics"); } catch (e) { data = null; }
-      if (!data || !data.elanp || !data.seochack) data = made;
+    data = data || {};
+    const prefixes = { elanp: "esb-e-", seochack: "esb-s-", muse: "esb-m-" };
+    for (const key of Object.values(PERSON_KEY)) {
+      if (!data[key]) {
+        const made = prefixes[key] + randToken(14);
+        try { await dbRequest("/push/topics/" + key, "PUT", made); data[key] = made; } catch (e) {}
+      }
     }
-    pushCfgCache = { topics: { elanp: data.elanp, seochack: data.seochack } };
+    pushCfgCache = { topics: { elanp: data.elanp, seochack: data.seochack, muse: data.muse } };
     return pushCfgCache;
   }
 
@@ -3038,34 +3046,35 @@
     try {
       await registerPushSubscription();
       refreshPushState();
-      await appAlert("새 톡 알림을 켰어요. " + partnerName() + "님이 톡을 보내면 앱을 닫아 두어도 알림이 와요.");
+      await appAlert("새 톡 알림을 켰어요. 다른 분이 톡을 보내면 앱을 닫아 두어도 알림이 와요.");
     } catch (e) {
       refreshPushState();
       await appAlert("알림을 켜지 못했어요. " + (e && e.message ? e.message : ""));
     }
   }
 
-  // 새 톡을 보낸 뒤 상대 기기로 푸시를 한 번 보낸다 (내용 없이 알림만).
+  // 새 톡을 보낸 뒤 나를 제외한 모두의 기기로 푸시를 보낸다 (내용 없이 알림만).
   async function notifyPartnerOfNewChat() {
     try {
       const cfg = await getPushTopics();
-      const partner = partnerName();
-      const topic = cfg.topics[personKeyOf(partner)];
-      if (!topic) return;
-      const n = Math.max(1, unreadCountFor(partner));
-      const click = APP_URL + "?tab=chat&n=" + n;
-      await fetch(NTFY_BASE + "/", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic: topic,
-          title: "엘서방",
-          message: "새 톡이 왔어요",
-          tags: ["love_letter"],
-          priority: 4,
-          click: click,
-        }),
-      });
+      for (const other of otherNames(state.me)) {
+        const topic = cfg.topics[personKeyOf(other)];
+        if (!topic) continue;
+        const n = Math.max(1, unreadCountFor(other));
+        const click = APP_URL + "?tab=chat&n=" + n;
+        await fetch(NTFY_BASE + "/", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: topic,
+            title: "엘서방",
+            message: "새 톡이 왔어요",
+            tags: ["love_letter"],
+            priority: 4,
+            click: click,
+          }),
+        });
+      }
     } catch (e) {}
   }
 
@@ -4158,8 +4167,8 @@
 
   function renderHeader() {
     const badgeNameEl = document.getElementById("userBadgeName");
-    if (badgeNameEl) badgeNameEl.textContent = (state.me === "서책방" ? "👨 " : "👩 ") + state.me;
-    document.getElementById("chatInput").placeholder = (state.me === "엘엔프" ? "서책방" : "엘엔프") + "님께 보낼 메시지...";
+    if (badgeNameEl) badgeNameEl.textContent = personLabel(state.me);
+    document.getElementById("chatInput").placeholder = "모두에게 보낼 메시지...";
 
     const shopArr = arrFromObj(state.shopping);
     const todoArr = arrFromObj(state.todos);
@@ -4483,13 +4492,12 @@
     const list = document.getElementById("chatList");
     const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
     const msgs = arrFromObj(state.messages, (a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
-    const partnerKey = personKeyOf(state.me) === "elanp" ? "seochack" : "elanp";
-    const partnerReadAt = (state.reads && state.reads[partnerKey]) || "";
+    const otherReadAts = otherKeys(state.me).map((k) => (state.reads && state.reads[k]) || "");
 
     // 실제로 바뀐 게 없으면 목록을 다시 그리지 않는다 (3초 폴링마다 통째로 갈아끼우며 깜빡이는 것 방지).
     const sig = JSON.stringify([
       state.me,
-      partnerReadAt,
+      otherReadAts.join("|"),
       msgs.map((m) => [
         m.id,
         m.created_at || "",
@@ -4511,7 +4519,7 @@
     }
     list.innerHTML = msgs.map((m) => {
       const isMine = m.author === state.me;
-      const isUnread = isMine && (!partnerReadAt || (m.created_at || "") > partnerReadAt);
+      const unreadBy = isMine ? otherReadAts.filter((t) => !t || (m.created_at || "") > t).length : 0;
       let inner = "";
       if (m.fileRef) {
         const cached = chatFileCache[m.fileRef];
@@ -4532,10 +4540,10 @@
       }
       return `
         <div class="msg-row ${isMine ? "mine" : "partner"}">
-          ${isMine ? "" : `<div class="msg-sender">${escapeHtml(m.author || "")}</div>`}
+          ${isMine ? "" : `<div class="msg-sender">${escapeHtml(personLabel(m.author || ""))}</div>`}
           <div class="msg-body-wrap">
             <div class="msg-bubble">${inner}</div>
-            ${isUnread ? '<span class="msg-unread">1</span>' : ""}
+            ${unreadBy ? '<span class="msg-unread">' + unreadBy + '</span>' : ""}
           </div>
           <div class="msg-time">${(m.created_at || "").slice(11, 16)}</div>
         </div>
@@ -4954,9 +4962,7 @@
   function todoReminderBadge(todo) {
     const r = todoReminderOf(todo);
     if (!r.enabled) return "";
-    const authorName = todo.author || state.me;
-    const otherName = authorName === "엘엔프" ? "서책방" : "엘엔프";
-    const who = r.target === "me" ? "나만" : r.target === "partner" ? otherName + "만" : "둘 다";
+    const who = r.target === "me" ? "나만" : r.target === "partner" ? "나 빼고 모두" : "모두";
     return "🔔 " + todoReminderLabel(r.offsetMinutes) + " 알림 (" + who + ")";
   }
 
@@ -4968,17 +4974,17 @@
     return day * 86400000 + Number(t[0]) * 3600000 + Number(t[1]) * 60000;
   }
 
-  function otherPersonName(name) {
-    return (name || state.me) === "엘엔프" ? "서책방" : "엘엔프";
-  }
+  function otherPersonNames(name) { return otherNames(name); }
 
   // 서비스워커가 할 일 알림으로 알아보도록 click에 tab=todos를 넣어 보낸다.
   async function pushTodoReminder(todo, occurrenceMs, atMs) {
     const cfg = await getPushTopics();
     const r = todoReminderOf(todo);
-    const authorKey = personKeyOf(todo.author || state.me);
-    const otherKey = authorKey === "elanp" ? "seochack" : "elanp";
-    const targets = r.target === "me" ? [authorKey] : r.target === "partner" ? [otherKey] : [authorKey, otherKey];
+    const authorName = todo.author || state.me;
+    const authorKey = personKeyOf(authorName);
+    const targets = r.target === "me" ? [authorKey]
+      : r.target === "partner" ? otherKeys(authorName)
+      : Object.values(PERSON_KEY);
     const when = todoDayLabel(occurrenceMs) + (todoIsAllDay(todo) ? " 종일" : " " + todoClock(occurrenceMs));
     const payload = {
       title: "✅ 할 일 알림",
