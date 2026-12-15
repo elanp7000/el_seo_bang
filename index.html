@@ -2423,7 +2423,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v34";
+  const APP_VERSION = "v35";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -6137,17 +6137,17 @@
     if (ev.target.closest && (ev.target.closest("#chatEmojiPicker") || ev.target.closest("#chatEmojiBtn"))) return;
     closeEmojiPicker();
   });
-  document.getElementById("chatFileInput").addEventListener("change", async (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
+  // 사진·파일 한 개를 톡방으로 보낸다. 첨부 버튼과 공유 대상이 함께 쓴다.
+  // 성공하면 true, 실패하면 안내를 띄우고 false.
+  async function sendChatFile(file, caption) {
+    if (!file) return false;
     let dataUrl = "";
     if (file.type && file.type.startsWith("image/")) {
       dataUrl = await compressImageFile(file);
     } else {
       if (file.size > 2 * 1024 * 1024) {
         await appAlert("파일은 2MB 이하만 첨부할 수 있어요.");
-        return;
+        return false;
       }
       dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -6161,7 +6161,7 @@
     chatFileCache[fileRef] = dataUrl;
     await dbRequest("/chat_files/" + fileRef, "PUT", { dataUrl, fileName: file.name, fileType: file.type || "application/octet-stream", fileSize: file.size || 0 });
     const msg = {
-      text: "",
+      text: caption || "",
       fileRef,
       fileName: file.name,
       fileType: file.type || "application/octet-stream",
@@ -6183,12 +6183,82 @@
         delete state.messages[id];
         renderChat(false);
         appAlert("사진·파일을 보내지 못했어요. 인터넷 연결을 확인하고 다시 붙여 주세요.");
-        return;
+        return false;
       }
       pendingMessages[id] = { msg, confirmed: true, until: Date.now() + PENDING_GRACE_MS };
     }
     notifyPartnerOfNewChat();
+    return true;
+  }
+  document.getElementById("chatFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try { await sendChatFile(file, ""); }
+    catch (err) { appAlert("사진·파일을 보내지 못했어요. 인터넷 연결을 확인하고 다시 붙여 주세요."); }
   });
+
+  /* ===== 📤 공유 대상(Web Share Target)으로 들어온 내용 처리 =====
+     서비스워커가 임시 저장해 둔 공유 이미지·텍스트를 읽어 톡방으로 바로 보낸다. */
+  let shareProcessing = false;
+  async function processPendingShare() {
+    if (shareProcessing || !("caches" in window)) return;
+    let meta = null;
+    let cache = null;
+    try {
+      cache = await caches.open("esb-share-v1");
+      const metaRes = await cache.match(new URL("./share-data/meta.json", location.href).toString());
+      if (!metaRes) return;
+      meta = await metaRes.json();
+    } catch (e) { return; }
+    if (!meta) return;
+    shareProcessing = true;
+    try {
+      switchTab("chat");
+      if (meta.error) {
+        await clearPendingShare(cache);
+        await appAlert("공유한 내용을 받지 못했어요. 다시 한 번 공유해 주세요.");
+        return;
+      }
+      const files = [];
+      for (const info of (meta.files || [])) {
+        try {
+          const res = await cache.match(info.key);
+          if (!res) continue;
+          const blob = await res.blob();
+          files.push(new File([blob], info.name || "shared", { type: info.type || blob.type || "application/octet-stream" }));
+        } catch (e) {}
+      }
+      const sharedText = [meta.title, meta.text, meta.url]
+        .map((s) => String(s || "").trim()).filter(Boolean)
+        .filter((s, i, a) => a.indexOf(s) === i).join("\n");
+      // 읽었으면 임시 저장은 먼저 지운다(중복 전송 방지).
+      await clearPendingShare(cache);
+      if (!files.length && !sharedText) return;
+      if (files.length) {
+        for (let i = 0; i < files.length; i++) {
+          try { await sendChatFile(files[i], i === 0 ? sharedText : ""); }
+          catch (err) { appAlert("공유한 사진을 보내지 못했어요. 인터넷 연결을 확인하고 다시 공유해 주세요."); }
+        }
+      } else {
+        const input = document.getElementById("chatInput");
+        if (input) {
+          input.value = sharedText;
+          input.style.height = "auto";
+          input.style.height = Math.min(input.scrollHeight, 110) + "px";
+          try { input.focus(); } catch (e) {}
+        }
+      }
+    } finally {
+      shareProcessing = false;
+    }
+  }
+  async function clearPendingShare(cache) {
+    try {
+      const keys = await cache.keys();
+      await Promise.all(keys.map((k) => cache.delete(k)));
+    } catch (e) {}
+  }
 
   // 기념일 추가는 위 통합 추가 칸(종류: 기념일)에서 한다.
 
@@ -6271,6 +6341,7 @@
     if (wanted === "anniv") wanted = "todos";
     if (wanted && document.getElementById("panel-" + wanted)) state.activeTab = wanted;
     switchTab(state.activeTab);
+    processPendingShare();
     syncFromCloud(true);
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(() => syncFromCloud(false), 3000);
@@ -6282,6 +6353,10 @@
 
   if (authSession && authSession.idToken) {
     enterApp();
+  } else if (new URLSearchParams(location.search).get("share")) {
+    // 공유로 들어왔는데 로그인이 안 된 경우: 공유 내용은 임시 저장되어 있고,
+    // 로그인하면 enterApp에서 톡방으로 보내 준다.
+    setAuthNotice("공유한 내용이 보관되어 있어요. 로그인하시면 톡방으로 보내 드릴게요.");
   }
 
   function showModal({ msg, showInput = false, placeholder = "", okText = "확인", showCancel = true }) {
