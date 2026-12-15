@@ -2377,15 +2377,25 @@
           </div>
           <div class="todo-when-row">
             <label class="todo-field">
-              <span class="todo-field-label" id="todoDateLabel">📅 날짜</span>
+              <span class="todo-field-label" id="todoDateLabel">📅 시작 날짜</span>
               <input id="todoDate" class="text-input" type="date" />
             </label>
             <label class="todo-field" id="todoTimeField">
-              <span class="todo-field-label">🕘 시간</span>
+              <span class="todo-field-label">🕘 시작 시간</span>
               <input id="todoTime" class="text-input" type="time" value="09:00" />
             </label>
             <label class="todo-allday" id="todoAllDayLabel">
               <input id="todoAllDay" type="checkbox" /> 종일
+            </label>
+          </div>
+          <div class="todo-when-row" id="todoEndRow">
+            <label class="todo-field">
+              <span class="todo-field-label">📅 종료 날짜</span>
+              <input id="todoEndDate" class="text-input" type="date" />
+            </label>
+            <label class="todo-field" id="todoEndTimeField">
+              <span class="todo-field-label">🕘 종료 시간</span>
+              <input id="todoEndTime" class="text-input" type="time" value="10:00" />
             </label>
           </div>
           <div class="todo-when-row" id="todoRepeatRow">
@@ -2396,6 +2406,7 @@
                 <option value="daily">매일</option>
                 <option value="weekly">매주</option>
                 <option value="monthly">매월</option>
+                <option value="yearly">매년</option>
               </select>
             </label>
           </div>
@@ -2418,23 +2429,27 @@
             </div>
             <div class="todo-remind-body">
               <label class="remind-opt">
-                <input type="radio" name="todoRemindOffset" value="0" />
-                <span>일정 시작 시간</span>
+                <input type="checkbox" name="todoRemindOffset" value="0" />
+                <span>정시 (시작 시간)</span>
               </label>
               <label class="remind-opt">
-                <input type="radio" name="todoRemindOffset" value="10" checked />
+                <input type="checkbox" name="todoRemindOffset" value="10" checked />
                 <span>10분 전</span>
               </label>
               <label class="remind-opt">
-                <input type="radio" name="todoRemindOffset" value="60" />
+                <input type="checkbox" name="todoRemindOffset" value="30" />
+                <span>30분 전</span>
+              </label>
+              <label class="remind-opt">
+                <input type="checkbox" name="todoRemindOffset" value="60" />
                 <span>1시간 전</span>
               </label>
               <label class="remind-opt">
-                <input type="radio" name="todoRemindOffset" value="1440" />
+                <input type="checkbox" name="todoRemindOffset" value="1440" />
                 <span>1일 전</span>
               </label>
               <label class="remind-opt">
-                <input type="radio" name="todoRemindOffset" value="custom" />
+                <input type="checkbox" name="todoRemindOffset" value="custom" />
                 <span>알림 직접 설정</span>
               </label>
               <div id="todoCustomRow" class="remind-custom">
@@ -2496,7 +2511,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v45";
+  const APP_VERSION = "v46";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4639,12 +4654,27 @@
   function todoOccursOn(t, day) {
     const base = todoDayNumberOf(t);
     if (base === null || day < base) return false;
+    const span = todoSpanDays(t);
     const repeat = todoRepeatOf(t);
-    if (repeat === "none") return day === base;
+    const until = dayNumberOf(t && t.repeatUntil);
+    if (repeat !== "none" && until !== null && day - span > until) return false;
+    if (repeat === "none") return day >= base && day <= base + span;
     if (repeat === "daily") return true;
-    if (repeat === "weekly") return todoWeekdaysOf(t).indexOf(dayInfo(day).wd) !== -1;
-    if (repeat === "monthly") return dayInfo(day).d === dayInfo(base).d;
-    return day === base;
+    for (let back = 0; back <= span; back++) {
+      const startDay = day - back;
+      if (startDay < base) continue;
+      if (repeat === "weekly" && todoWeekdaysOf(t).indexOf(dayInfo(startDay).wd) !== -1) return true;
+      if (repeat === "monthly" && dayInfo(startDay).d === dayInfo(base).d) return true;
+      if (repeat === "yearly") {
+        const a = dayInfo(base), b = dayInfo(startDay);
+        if (a.m === b.m && a.d === b.d) return true;
+        if (a.m === 2 && a.d === 29 && b.m === 2 && b.d === 28) {
+          const leap = (b.y % 4 === 0 && b.y % 100 !== 0) || b.y % 400 === 0;
+          if (!leap) return true;
+        }
+      }
+    }
+    return false;
   }
   function todosOnDay(all, day) {
     return all.filter((t) => todoOccursOn(t, day)).sort((a, b) => {
@@ -4890,7 +4920,7 @@
         ${due ? `<span class="tag due-badge ${tone}">${escapeHtml(due)}</span>` : ""}
         ${reminder ? `<span class="tag remind-badge">${escapeHtml(reminder)}</span>` : ""}
         <span class="author-name">${escapeHtml(t.author || "")}</span>
-      </div>${t.memo ? `<div class="todo-memo">${escapeHtml(t.memo)}</div>` : ""}`;
+      </div>${todoMemoDisplay(t) ? `<div class="todo-memo">${escapeHtml(todoMemoDisplay(t))}</div>` : ""}`;
     };
     const cardHtml = (t) => `
         <div class="item-card kind-${todoKindOf(t)} ${t.done ? "completed" : ""} ${editingTodoId === t.id ? "editing" : ""}">
@@ -5490,9 +5520,49 @@
     const legacy = String((todo && todo.reminder && todo.reminder.time) || "").match(/^(\d{1,2}):(\d{2})$/);
     return legacy ? legacy[1].padStart(2, "0") + ":" + legacy[2] : "09:00";
   }
+  // 종료 날짜·시간. 새 필드(endDate/endTime)가 없으면 옛 가져오기 메모의 "종료: HH:MM"을 읽는다.
+  function todoEndOf(todo) {
+    const base = todoDayNumberOf(todo);
+    if (base === null) return null;
+    const endDay = dayNumberOf(todo && todo.endDate);
+    const tm = String((todo && todo.endTime) || "").match(/^(\d{1,2}):(\d{2})$/);
+    if (endDay !== null) {
+      return { day: endDay, time: tm ? tm[1].padStart(2, "0") + ":" + tm[2] : todoTimeStr(todo), explicit: true };
+    }
+    const memoEnd = String((todo && todo.memo) || "").match(/종료:\s*(\d{1,2}):(\d{2})/);
+    if (memoEnd && !todoIsAllDay(todo)) {
+      const t = memoEnd[1].padStart(2, "0") + ":" + memoEnd[2];
+      return { day: t <= todoTimeStr(todo) ? base + 1 : base, time: t, explicit: false };
+    }
+    return null;
+  }
+  function todoSpanDays(todo) {
+    const base = todoDayNumberOf(todo);
+    const end = todoEndOf(todo);
+    if (base === null || !end) return 0;
+    return Math.max(0, Math.min(366, end.day - base));
+  }
+  function todoMemoDisplay(todo) {
+    let memo = String((todo && todo.memo) || "");
+    const end = todoEndOf(todo);
+    if (end && !end.explicit) memo = memo.replace(/\s*종료:\s*\d{1,2}:\d{2}\s*/g, "\n").trim();
+    return memo;
+  }
+  function todoTimeRangeLabel(todo) {
+    if (todoIsAllDay(todo)) {
+      const span = todoSpanDays(todo);
+      return span > 0 ? "종일 (" + (span + 1) + "일)" : "종일";
+    }
+    const end = todoEndOf(todo);
+    if (!end) return todoTimeStr(todo);
+    const base = todoDayNumberOf(todo);
+    if (end.day === base) return todoTimeStr(todo) + "–" + end.time;
+    const ei = dayInfo(end.day);
+    return todoTimeStr(todo) + " → " + ei.m + "월 " + ei.d + "일 " + end.time;
+  }
   function todoRepeatOf(todo) {
     const r = todo && todo.repeat;
-    if (r === "none" || r === "daily" || r === "weekly" || r === "monthly") return r;
+    if (r === "none" || r === "daily" || r === "weekly" || r === "monthly" || r === "yearly") return r;
     const legacy = todo && todo.reminder && todo.reminder.repeat;
     if (legacy === "daily" || legacy === "weekly") return legacy;
     return "none";
@@ -5509,11 +5579,15 @@
   function todoReminderOf(todo) {
     const r = (todo && todo.reminder) || null;
     if (r && typeof r.enabled === "boolean") {
-      const off = Math.max(0, Math.min(10080, Math.round(Number(r.offsetMinutes) || 0)));
-      return { enabled: r.enabled, offsetMinutes: off, target: r.target || "both" };
+      let offsets = Array.isArray(r.offsets)
+        ? r.offsets.map((v) => Math.max(0, Math.min(10080, Math.round(Number(v) || 0))))
+        : [Math.max(0, Math.min(10080, Math.round(Number(r.offsetMinutes) || 0)))];
+      offsets = Array.from(new Set(offsets)).sort((a, b) => b - a);
+      if (!offsets.length) offsets = [10];
+      return { enabled: r.enabled, offsetMinutes: offsets[offsets.length - 1], offsets, target: r.target || "both" };
     }
     const legacyOn = !!(r && r.repeat && r.repeat !== "none");
-    return { enabled: legacyOn, offsetMinutes: 0, target: (r && r.target) || "both" };
+    return { enabled: legacyOn, offsetMinutes: 0, offsets: [0], target: (r && r.target) || "both" };
   }
 
   // 지금 이후 가장 가까운 회차의 시작 시각(ms). 없으면 null.
@@ -5529,11 +5603,20 @@
       return only >= fromMs ? only : null;
     }
     const weekdays = todoWeekdaysOf(todo);
+    const untilDay = dayNumberOf(todo && todo.repeatUntil);
     let day = Math.max(baseDay, kstDayOf(fromMs));
-    for (let i = 0; i < 400; i++, day++) {
+    for (let i = 0; i < 800; i++, day++) {
+      if (untilDay !== null && day > untilDay) return null;
       const info = dayInfo(day);
       if (repeat === "weekly" && weekdays.length && weekdays.indexOf(info.wd) === -1) continue;
       if (repeat === "monthly" && info.d !== dayInfo(baseDay).d) continue;
+      if (repeat === "yearly") {
+        const a = dayInfo(baseDay);
+        const same = a.m === info.m && a.d === info.d;
+        const feb = a.m === 2 && a.d === 29 && info.m === 2 && info.d === 28
+          && !((info.y % 4 === 0 && info.y % 100 !== 0) || info.y % 400 === 0);
+        if (!same && !feb) continue;
+      }
       const ms = dayStartMs(day, hh, mm);
       if (ms < fromMs) continue;
       return ms;
@@ -5555,9 +5638,10 @@
     if (baseDay === null) return "";
     const repeat = todoRepeatOf(todo);
     const allDay = todoIsAllDay(todo);
-    const timePart = allDay ? "" : " " + todoTimeStr(todo);
+    const timePart = " " + todoTimeRangeLabel(todo);
     if (repeat === "daily") return "🔁 매일" + timePart;
     if (repeat === "monthly") return "🔁 매월 " + dayInfo(baseDay).d + "일" + timePart;
+    if (repeat === "yearly") { const bi = dayInfo(baseDay); return "🔁 매년 " + bi.m + "월 " + bi.d + "일" + timePart; }
     if (repeat === "weekly") {
       const days = todoWeekdaysOf(todo)
         .slice()
@@ -5575,7 +5659,7 @@
       const info = dayInfo(baseDay);
       label = info.m + "월 " + info.d + "일(" + WD_KR[info.wd] + ")";
     }
-    return "📅 " + label + (allDay ? " 종일" : " " + todoTimeStr(todo));
+    return "📅 " + label + " " + todoTimeRangeLabel(todo);
   }
 
   function todoDueTone(todo) {
@@ -5589,7 +5673,7 @@
   }
 
   function todoReminderLabel(offsetMinutes) {
-    if (offsetMinutes === 0) return "일정 시작 시간";
+    if (offsetMinutes === 0) return "정시";
     if (offsetMinutes % 1440 === 0) return (offsetMinutes / 1440) + "일 전";
     if (offsetMinutes % 60 === 0) return (offsetMinutes / 60) + "시간 전";
     return offsetMinutes + "분 전";
@@ -5599,7 +5683,7 @@
     const r = todoReminderOf(todo);
     if (!r.enabled) return "";
     const who = r.target === "me" ? "나만" : r.target === "partner" ? "나 빼고 모두" : "모두";
-    return "🔔 " + todoReminderLabel(r.offsetMinutes) + " 알림 (" + who + ")";
+    return "🔔 " + r.offsets.map(todoReminderLabel).join(", ") + " 알림 (" + who + ")";
   }
 
   // 미완료 할 일 정렬용: 날짜가 가까운 것(이미 지난 것 포함) 먼저, 날짜 없는 옛 할 일은 뒤로
@@ -5645,7 +5729,8 @@
     if (!sent) throw new Error("NO_TOPIC");
   }
 
-  // 다음 알림 시각이 72시간 안이면 ntfy.sh에 예약 발송을 걸고 lastScheduledFor에 기록한다.
+  // 다음 알림 시각이 72시간 안이면 ntfy.sh에 예약 발송을 걸고 scheduledStamps에 기록한다.
+  // 알림이 여러 개면 각각 따로 예약한다. 앱이 열려 있을 때는 아래 앱 내 알림도 함께 울린다.
   async function scheduleTodoReminders() {
     if (schedulingTodos) return;
     if (!authSession || !authSession.idToken) return;
@@ -5657,34 +5742,34 @@
         if (!todo || todo.done) continue;
         const r = todoReminderOf(todo);
         if (!r.enabled) continue;
-        // 알림 시각이 지금보다 뒤인 가장 가까운 회차를 찾는다.
-        let occMs = null;
-        let atMs = null;
-        let fromMs = nowMs;
-        for (let i = 0; i < 60; i++) {
-          const cand = nextTodoOccurrence(todo, fromMs);
-          if (cand === null) break;
-          const at = cand - r.offsetMinutes * 60000;
-          if (at > nowMs + 5000) { occMs = cand; atMs = at; break; }
-          fromMs = cand + 60000;
-        }
-        if (occMs === null || atMs === null) continue;
-        if (atMs - nowMs > MAX_REMIND_DELAY_MS - 60000) continue;
-        const stamp = kstStamp(atMs);
-        if (todo.lastScheduledFor === stamp) continue;
-        if (reminderRetryAt[id] && reminderRetryAt[id] > nowMs) continue;
-        try {
-          await dbRequest("/todos/" + id + "/lastScheduledFor", "PUT", stamp);
-          todo.lastScheduledFor = stamp;
-        } catch (e) {
-          continue;
-        }
-        try {
-          await pushTodoReminder(todo, occMs, atMs);
-        } catch (e) {
-          reminderRetryAt[id] = Date.now() + 60000;
-          todo.lastScheduledFor = "";
-          try { await dbRequest("/todos/" + id + "/lastScheduledFor", "PUT", ""); } catch (e2) {}
+        const stamps = (todo.scheduledStamps && typeof todo.scheduledStamps === "object") ? todo.scheduledStamps : {};
+        for (const offset of r.offsets) {
+          let occMs = null, atMs = null, fromMs = nowMs;
+          for (let i = 0; i < 60; i++) {
+            const cand = nextTodoOccurrence(todo, fromMs);
+            if (cand === null) break;
+            const at = cand - offset * 60000;
+            if (at > nowMs + 5000) { occMs = cand; atMs = at; break; }
+            fromMs = cand + 60000;
+          }
+          if (occMs === null || atMs === null) continue;
+          if (atMs - nowMs > MAX_REMIND_DELAY_MS - 60000) continue;
+          const stamp = kstStamp(atMs);
+          if (stamps[String(offset)] === stamp || todo.lastScheduledFor === stamp) continue;
+          const retryKey = id + ":" + offset;
+          if (reminderRetryAt[retryKey] && reminderRetryAt[retryKey] > nowMs) continue;
+          stamps[String(offset)] = stamp;
+          todo.scheduledStamps = stamps;
+          try {
+            await dbRequest("/todos/" + id + "/scheduledStamps", "PUT", stamps);
+          } catch (e) { continue; }
+          try {
+            await pushTodoReminder(todo, occMs, atMs);
+          } catch (e) {
+            reminderRetryAt[retryKey] = Date.now() + 60000;
+            delete stamps[String(offset)];
+            try { await dbRequest("/todos/" + id + "/scheduledStamps", "PUT", stamps); } catch (e2) {}
+          }
         }
       }
     } finally {
@@ -5692,8 +5777,58 @@
     }
   }
 
-  function todoCheckedOffsetRadio() {
-    return document.querySelector('input[name="todoRemindOffset"]:checked');
+  // 앱이 열려 있는 동안 알림 시각이 되면 브라우저 알림(허용 시) 또는 앱 내 알림창으로 알린다.
+  const firedInAppAlarms = new Set();
+  function checkInAppAlarms() {
+    if (!state.me) return;
+    const nowMs = Date.now();
+    Object.entries(state.todos || {}).forEach(([id, todo]) => {
+      if (!todo || todo.done) return;
+      const r = todoReminderOf(todo);
+      if (!r.enabled) return;
+      const authorKey = personKeyOf(todo.author || state.me);
+      const myKey = personKeyOf(state.me);
+      const forMe = r.target === "both" || (r.target === "me" && authorKey === myKey)
+        || (r.target === "partner" && authorKey !== myKey);
+      if (!forMe) return;
+      r.offsets.forEach((offset) => {
+        let fromMs = nowMs - 3600000;
+        for (let i = 0; i < 10; i++) {
+          const cand = nextTodoOccurrence(todo, fromMs);
+          if (cand === null) break;
+          const at = cand - offset * 60000;
+          if (at > nowMs) break;
+          if (nowMs - at <= 90000) {
+            const key = id + "|" + offset + "|" + cand;
+            if (!firedInAppAlarms.has(key)) {
+              firedInAppAlarms.add(key);
+              const when = todoDayLabel(cand) + " " + todoTimeRangeLabel(todo);
+              const body = (todo.text || "일정") + " · " + when + " (" + todoReminderLabel(offset) + " 알림)";
+              if ("Notification" in window && Notification.permission === "granted") {
+                try { new Notification("🗓️ 캘린더 알림", { body }); } catch (e) { appAlert("🔔 " + body); }
+              } else {
+                appAlert("🔔 캘린더 알림\n" + body);
+              }
+            }
+          }
+          fromMs = cand + 60000;
+        }
+      });
+    });
+  }
+  setInterval(checkInAppAlarms, 30000);
+
+  function todoCheckedOffsets() {
+    const list = [];
+    document.querySelectorAll('input[name="todoRemindOffset"]:checked').forEach((el) => {
+      if (el.value === "custom") {
+        const raw = Number((document.getElementById("todoCustomMin") || {}).value);
+        list.push(Number.isFinite(raw) ? Math.max(0, Math.min(10080, Math.round(raw))) : 30);
+      } else {
+        list.push(Math.max(0, Number(el.value) || 0));
+      }
+    });
+    return Array.from(new Set(list)).sort((a, b) => b - a);
   }
 
   // 매주를 골랐는데 요일을 아직 안 골랐으면 그 날짜의 요일을 미리 켜 둔다.
@@ -5729,11 +5864,17 @@
     if (repeatRow) repeatRow.style.display = isAnniv ? "none" : "flex";
     remindCard.style.display = isAnniv ? "none" : "";
     const dateLabel = document.getElementById("todoDateLabel");
-    if (dateLabel) dateLabel.textContent = isAnniv ? "📅 기념일 날짜 (원래 날짜)" : "📅 날짜";
+    if (dateLabel) dateLabel.textContent = isAnniv ? "📅 기념일 날짜 (원래 날짜)" : "📅 시작 날짜";
+    const endRow = document.getElementById("todoEndRow");
+    if (endRow) endRow.style.display = isAnniv ? "none" : "flex";
+    const endDateEl = document.getElementById("todoEndDate");
+    if (endDateEl && !endDateEl.value) endDateEl.value = dateEl.value || todayKstStr();
 
     const allDay = !!(allDayEl && allDayEl.checked);
     const timeField = document.getElementById("todoTimeField");
     if (timeField) timeField.style.display = (allDay || isAnniv) ? "none" : "";
+    const endTimeField = document.getElementById("todoEndTimeField");
+    if (endTimeField) endTimeField.style.display = (allDay || isAnniv) ? "none" : "";
     const allDayLabel = document.getElementById("todoAllDayLabel");
     if (allDayLabel) {
       allDayLabel.style.display = isAnniv ? "none" : "";
@@ -5747,8 +5888,8 @@
     remindCard.classList.toggle("off", !on);
     remindCard.querySelector(".todo-remind-title").textContent = on ? "🔔 알림 사용 중" : "🔔 알림 꺼짐";
 
-    const radio = todoCheckedOffsetRadio();
-    const isCustom = !!radio && radio.value === "custom";
+    const customBox = document.querySelector('input[name="todoRemindOffset"][value="custom"]');
+    const isCustom = !!customBox && customBox.checked;
     if (customRow) customRow.classList.toggle("show", isCustom);
     document.querySelectorAll(".remind-opt").forEach((el) => {
       const input = el.querySelector("input");
@@ -5763,8 +5904,11 @@
     if (allDayEl) allDayEl.checked = false;
     const remindOn = document.getElementById("todoRemindEnabled");
     if (remindOn) remindOn.checked = true;
-    const d10 = document.querySelector('input[name="todoRemindOffset"][value="10"]');
-    if (d10) d10.checked = true;
+    document.querySelectorAll('input[name="todoRemindOffset"]').forEach((el) => { el.checked = el.value === "10"; });
+    const endDateEl = document.getElementById("todoEndDate");
+    if (endDateEl) endDateEl.value = "";
+    const endTimeEl = document.getElementById("todoEndTime");
+    if (endTimeEl) endTimeEl.value = "10:00";
     const target = document.getElementById("todoRemindTarget");
     if (target) target.value = "both";
     document.querySelectorAll("#todoWeekdayRow .chip").forEach((el) => el.classList.remove("selected"));
@@ -5837,6 +5981,10 @@
     if (dateEl) dateEl.value = todayKstStr();
     const timeEl = document.getElementById("todoTime");
     if (timeEl) timeEl.value = "09:00";
+    const endDateEl = document.getElementById("todoEndDate");
+    if (endDateEl) endDateEl.value = todayKstStr();
+    const endTimeEl = document.getElementById("todoEndTime");
+    if (endTimeEl) endTimeEl.value = "10:00";
     const kindEl = document.getElementById("todoKind");
     if (kindEl) kindEl.value = "todo";
     const memoEl = document.getElementById("todoMemo");
@@ -5867,6 +6015,11 @@
 
     const allDayEl = document.getElementById("todoAllDay");
     if (allDayEl) allDayEl.checked = todoIsAllDay(todo);
+    const end = todoEndOf(todo);
+    const endDateEl = document.getElementById("todoEndDate");
+    if (endDateEl) endDateEl.value = end ? dayStrOf(end.day) : (day === null ? todayKstStr() : dayStrOf(day));
+    const endTimeEl = document.getElementById("todoEndTime");
+    if (endTimeEl) endTimeEl.value = end ? end.time : todoTimeStr(todo);
 
     const repeat = todoRepeatOf(todo);
     const repeatEl = document.getElementById("todoRepeat");
@@ -5879,18 +6032,15 @@
     const r = todoReminderOf(todo);
     const remindOn = document.getElementById("todoRemindEnabled");
     if (remindOn) remindOn.checked = r.enabled;
-    let matched = false;
+    const presets = [0, 10, 30, 60, 1440];
+    const customOffsets = r.offsets.filter((v) => presets.indexOf(v) === -1);
     document.querySelectorAll('input[name="todoRemindOffset"]').forEach((el) => {
-      const v = el.value;
-      const on = v !== "custom" && Number(v) === r.offsetMinutes;
-      el.checked = on;
-      if (on) matched = true;
+      if (el.value === "custom") el.checked = customOffsets.length > 0;
+      else el.checked = r.offsets.indexOf(Number(el.value)) !== -1;
     });
-    if (!matched) {
-      const custom = document.querySelector('input[name="todoRemindOffset"][value="custom"]');
-      if (custom) custom.checked = true;
+    if (customOffsets.length) {
       const customMin = document.getElementById("todoCustomMin");
-      if (customMin) customMin.value = String(r.offsetMinutes);
+      if (customMin) customMin.value = String(customOffsets[0]);
     }
     const targetEl = document.getElementById("todoRemindTarget");
     if (targetEl) targetEl.value = r.target || "both";
@@ -5924,7 +6074,8 @@
     return [
       todoDayNumberOf(todo), todoTimeStr(todo), todoIsAllDay(todo) ? "all" : "time",
       todoRepeatOf(todo), todoWeekdaysOf(todo).slice().sort().join(","),
-      r.enabled ? "on" : "off", r.offsetMinutes, r.target || "both",
+      r.enabled ? "on" : "off", r.offsets.join(","), r.target || "both",
+      todoEndOf(todo) ? todoEndOf(todo).day + " " + todoEndOf(todo).time : "",
     ].join("|");
   }
 
@@ -5989,18 +6140,20 @@
         return;
       }
     }
+    const endDateEl = document.getElementById("todoEndDate");
+    const endTimeEl = document.getElementById("todoEndTime");
+    const endDate = (endDateEl && endDateEl.value) || dueDate;
+    const endTime = allDay ? "09:00" : ((endTimeEl && endTimeEl.value) || time);
+    if (dayNumberOf(endDate) === null || dayNumberOf(endDate) < dayNumberOf(dueDate)
+      || (!allDay && endDate === dueDate && endTime < time)) {
+      await appAlert("종료 날짜·시간이 시작보다 빠릅니다. 종료를 시작 이후로 골라 주세요.");
+      return;
+    }
     const remindOn = document.getElementById("todoRemindEnabled");
     const enabled = !!(remindOn && remindOn.checked);
-    let offsetMinutes = 10;
-    const radio = todoCheckedOffsetRadio();
-    if (radio) {
-      if (radio.value === "custom") {
-        const raw = Number(document.getElementById("todoCustomMin").value);
-        offsetMinutes = Number.isFinite(raw) ? Math.max(0, Math.min(10080, Math.round(raw))) : 10;
-      } else {
-        offsetMinutes = Math.max(0, Number(radio.value) || 0);
-      }
-    }
+    let offsets = todoCheckedOffsets();
+    if (enabled && !offsets.length) offsets = [10];
+    const offsetMinutes = offsets.length ? offsets[offsets.length - 1] : 10;
     const targetEl = document.getElementById("todoRemindTarget");
     const target = targetEl ? targetEl.value : "both";
 
@@ -6012,10 +6165,12 @@
       memo: memoEl ? memoEl.value.trim() : "",
       dueDate,
       time,
+      endDate,
+      endTime,
       allDay,
       repeat,
       weekdays: repeat === "weekly" ? weekdays : [],
-      reminder: { enabled, offsetMinutes, target },
+      reminder: { enabled, offsetMinutes, offsets, target },
     };
 
     let id;
@@ -6026,6 +6181,7 @@
       const scheduleChanged = todoScheduleKey(prev) !== todoScheduleKey(fields);
       item = Object.assign({}, prev, fields);
       item.lastScheduledFor = (!enabled || scheduleChanged) ? "" : (prev.lastScheduledFor || "");
+      item.scheduledStamps = (!enabled || scheduleChanged) ? {} : (prev.scheduledStamps || {});
     } else {
       id = genId();
       item = Object.assign({ done: false, author: state.me, created_at: nowIso(), lastScheduledFor: "" }, fields);
@@ -6066,7 +6222,7 @@
       for (let i = 0; i < 60; i++) {
         const cand = nextTodoOccurrence(item, fromMs);
         if (cand === null) break;
-        if (cand - offsetMinutes * 60000 > nowMs + 5000) { upcoming = cand; break; }
+        if (cand - Math.max(...offsets, 0) * 60000 > nowMs + 5000) { upcoming = cand; break; }
         fromMs = cand + 60000;
       }
       if (upcoming === null) {
@@ -6095,13 +6251,39 @@
   function gcalPlanImport(data, existing) {
     const seen = new Set();
     const toImport = [];
+    const toUpdate = [];
     let skipped = 0;
     data.forEach((item) => {
-      if (seen.has(item.id) || (existing && existing[item.id])) { skipped++; return; }
+      if (seen.has(item.id)) { skipped++; return; }
       seen.add(item.id);
-      toImport.push(item);
+      const cur = existing && existing[item.id];
+      if (!cur) { toImport.push(item); return; }
+      // 이미 있는 일정은 지우지 않고, 종료·반복·알림 같은 일정 정보만 새 파일 값으로 보완한다.
+      const merged = Object.assign({}, cur, {
+        dueDate: item.dueDate !== undefined ? item.dueDate : cur.dueDate,
+        time: item.time !== undefined ? item.time : cur.time,
+        endDate: item.endDate !== undefined ? item.endDate : cur.endDate,
+        endTime: item.endTime !== undefined ? item.endTime : cur.endTime,
+        allDay: item.allDay !== undefined ? item.allDay : cur.allDay,
+        repeat: item.repeat !== undefined ? item.repeat : cur.repeat,
+        weekdays: item.weekdays !== undefined ? item.weekdays : cur.weekdays,
+        reminder: item.reminder !== undefined ? item.reminder : cur.reminder,
+        scheduledStamps: {},
+        lastScheduledFor: "",
+      });
+      if (JSON.stringify(merged) !== JSON.stringify(cur)) toUpdate.push(merged);
+      else skipped++;
     });
-    return { toImport, skipped };
+    // 반복 일정 원본(series) 파일이면, 예전에 회차별로 펼쳐 가져온 구글 일정 중
+    // 새 파일에 없는 것을 정리 대상으로 표시한다. 직접 만든 일정은 건드리지 않는다.
+    const isSeriesFile = data.some((item) => item && item.series === true);
+    const toRemove = [];
+    if (isSeriesFile && existing) {
+      Object.values(existing).forEach((cur) => {
+        if (cur && cur.source === "google" && !seen.has(cur.id)) toRemove.push(cur.id);
+      });
+    }
+    return { toImport, toUpdate, toRemove, skipped };
   }
   async function gcalImportFile(file) {
     if (gcalImporting || !file) return;
@@ -6116,25 +6298,28 @@
       return;
     }
     const plan = gcalPlanImport(data, state.todos || {});
-    if (!plan.toImport.length) {
+    if (!plan.toImport.length && !plan.toUpdate.length && !plan.toRemove.length) {
       await appAlert("가져올 새 일정이 없어요.\n파일 " + data.length + "건이 모두 이미 들어 있어요.");
       return;
     }
     const ok = await showModal({
-      msg: "구글 캘린더 일정을 가져올까요?\n\n가져올 일정: " + plan.toImport.length + "건"
+      msg: "구글 캘린더 일정을 가져올까요?\n\n새로 가져올 일정: " + plan.toImport.length + "건"
+        + (plan.toUpdate.length ? "\n종료·반복·알림을 보완할 일정: " + plan.toUpdate.length + "건" : "")
+        + (plan.toRemove.length ? "\n예전에 회차별로 펼쳐 가져온 구글 일정 정리: " + plan.toRemove.length + "건\n(반복 원본으로 다시 들어가며, 직접 만든 일정은 그대로 둡니다)" : "")
         + (plan.skipped ? "\n이미 있어 건너뜀: " + plan.skipped + "건" : ""),
       showInput: false, okText: "가져오기",
     });
     if (!ok) return;
     gcalImporting = true;
     if (btn) btn.disabled = true;
-    let done = 0, failed = 0;
-    const total = plan.toImport.length;
+    let done = 0, failed = 0, removed = 0;
+    const writes = plan.toImport.concat(plan.toUpdate);
+    const total = writes.length + plan.toRemove.length;
     const paint = () => { if (status) status.textContent = "가져오는 중… " + done + "/" + total; };
     paint();
     try {
-      for (let i = 0; i < total; i += 20) {
-        const batch = plan.toImport.slice(i, i + 20);
+      for (let i = 0; i < writes.length; i += 20) {
+        const batch = writes.slice(i, i + 20);
         const results = await Promise.allSettled(batch.map((item) => dbRequest("/todos/" + item.id, "PUT", item)));
         results.forEach((r, j) => {
           if (r.status === "fulfilled") state.todos[batch[j].id] = batch[j];
@@ -6143,17 +6328,30 @@
         done += batch.length;
         paint();
       }
+      if (!failed) {
+        for (let i = 0; i < plan.toRemove.length; i += 20) {
+          const batch = plan.toRemove.slice(i, i + 20);
+          const results = await Promise.allSettled(batch.map((id) => dbRequest("/todos/" + id, "DELETE")));
+          results.forEach((r, j) => {
+            if (r.status === "fulfilled") { delete state.todos[batch[j]]; removed++; }
+            else failed++;
+          });
+          done += batch.length;
+          paint();
+        }
+      }
     } finally {
       gcalImporting = false;
       if (btn) btn.disabled = false;
     }
-    const imported = total - failed;
-    if (status) status.textContent = "가져오기 완료: " + imported + "건"
-      + (plan.skipped ? " · 건너뜀 " + plan.skipped + "건" : "")
+    if (status) status.textContent = "가져오기 완료: 새 일정 " + plan.toImport.length + "건 · 보완 " + plan.toUpdate.length + "건"
+      + (removed ? " · 정리 " + removed + "건" : "")
       + (failed ? " · 실패 " + failed + "건" : "");
     renderAll();
-    await appAlert("구글 캘린더 일정을 가져왔어요.\n\n가져온 일정: " + imported + "건"
-      + (plan.skipped ? "\n이미 있어 건너뜀: " + plan.skipped + "건" : "")
+    scheduleTodoReminders();
+    await appAlert("구글 캘린더 일정을 가져왔어요.\n\n새 일정: " + plan.toImport.length + "건"
+      + "\n종료·반복·알림 보완: " + plan.toUpdate.length + "건"
+      + (removed ? "\n펼쳐진 옛 구글 일정 정리: " + removed + "건" : "")
       + (failed ? "\n실패: " + failed + "건 (인터넷 연결을 확인하고 다시 시도해 주세요)" : ""));
   }
   document.getElementById("gcalImportBtn").addEventListener("click", () => {
@@ -6182,7 +6380,12 @@
     if (document.getElementById("todoRepeat").value === "weekly") todoPickWeekdayFromDate();
     todoComposerUI();
   });
-  document.getElementById("todoDate").addEventListener("change", todoComposerUI);
+  document.getElementById("todoDate").addEventListener("change", () => {
+    const endDateEl = document.getElementById("todoEndDate");
+    const dateEl = document.getElementById("todoDate");
+    if (endDateEl && dateEl && (!endDateEl.value || endDateEl.value < dateEl.value)) endDateEl.value = dateEl.value;
+    todoComposerUI();
+  });
   document.getElementById("todoAllDay").addEventListener("change", todoComposerUI);
   document.getElementById("todoRemindEnabled").addEventListener("change", todoComposerUI);
   document.getElementById("todoCustomMin").addEventListener("input", todoComposerUI);
