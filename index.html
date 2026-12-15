@@ -507,7 +507,7 @@
 
     .tab-btn {
       flex: 1 1 0;
-      min-width: max-content;
+      min-width: 0;
       border: none;
       background: transparent;
       color: var(--text-muted);
@@ -519,7 +519,6 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .tab-btn[data-tab="todos"] { flex: 1.7 1 0; }
     .tab-btn.active {
       color: var(--accent);
       border-bottom-color: var(--accent);
@@ -2497,7 +2496,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v44";
+  const APP_VERSION = "v45";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
