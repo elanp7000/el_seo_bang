@@ -1017,6 +1017,22 @@
     .cal-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:12px;box-shadow:var(--shadow)}
     .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
     .cal-title{font-size:17px;font-weight:900}
+    .cal-title-btn{border:none;background:transparent;color:var(--text);font-family:inherit;padding:4px 6px;margin:-4px -6px;border-radius:10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+    .cal-title-btn:active{background:var(--surface-soft)}
+    .cal-title-caret{font-size:11px;color:var(--text-muted)}
+    .cal-picker-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:9998}
+    .cal-picker-backdrop.open{display:flex}
+    .cal-picker{width:100%;max-width:340px;max-height:82vh;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.22)}
+    .cal-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+    .cal-picker-title{font-size:16px;font-weight:900}
+    .cal-picker-close{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);width:32px;height:32px;border-radius:50%;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0}
+    .cal-picker-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .cal-picker-grid.years{max-height:46vh;overflow-y:auto;padding-right:2px}
+    .cal-picker-item{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:12px;padding:12px 4px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
+    .cal-picker-item:active{opacity:.65}
+    .cal-picker-item.current{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+    .cal-picker-item.this-year{border-color:var(--accent);color:var(--accent)}
+    .cal-picker-back{width:100%;margin-top:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:12px;padding:11px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
     .cal-nav{display:flex;gap:6px}
     .cal-nav button{border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:999px;padding:6px 11px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
     .cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
@@ -2398,7 +2414,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v32";
+  const APP_VERSION = "v33";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4442,6 +4458,94 @@
   /* 🗓️ 캘린더 상태: 보고 있는 달과 선택한 날 */
   let calCursor = null; // {y, m(1-12)}
   let calSelectedDay = null; // dayNumber
+  let calPickerYear = null; // 연월 선택에서 고른 연도
+
+  // 연도 선택 범위: 기준 연도 앞뒤 10년
+  function calYearRange(centerYear) {
+    const years = [];
+    for (let y = centerYear - 10; y <= centerYear + 10; y++) years.push(y);
+    return years;
+  }
+  // 고른 연월로 캘린더 이동. 이번 달이면 오늘, 아니면 그 달 1일을 선택한다.
+  function calJumpTo(year, month) {
+    calCursor = { y: year, m: month };
+    const today = kstDayOf(Date.now());
+    const ti = dayInfo(today);
+    calSelectedDay = (ti.y === year && ti.m === month)
+      ? today
+      : Math.floor(Date.UTC(year, month - 1, 1) / 86400000);
+    const dateEl = document.getElementById("todoDate");
+    if (dateEl && !editingTodoId) dateEl.value = dayStrOf(calSelectedDay);
+  }
+  function closeCalPicker() {
+    const bd = document.getElementById("calPickerBackdrop");
+    if (bd) bd.classList.remove("open");
+    calPickerYear = null;
+  }
+  function renderCalPicker() {
+    let bd = document.getElementById("calPickerBackdrop");
+    if (!bd) {
+      bd = document.createElement("div");
+      bd.id = "calPickerBackdrop";
+      bd.className = "cal-picker-backdrop";
+      bd.setAttribute("role", "dialog");
+      bd.setAttribute("aria-modal", "true");
+      bd.setAttribute("aria-label", "연도와 월 선택");
+      bd.addEventListener("click", (e) => { if (e.target === bd) closeCalPicker(); });
+      document.body.appendChild(bd);
+    }
+    const thisYear = dayInfo(kstDayOf(Date.now())).y;
+    let inner = "";
+    if (calPickerYear === null) {
+      const years = calYearRange(thisYear);
+      inner = `<div class="cal-picker-head">
+          <div class="cal-picker-title">연도 선택</div>
+          <button type="button" class="cal-picker-close" data-cal-picker-close="1" aria-label="닫기">✕</button>
+        </div>
+        <div class="cal-picker-grid years">${years.map((y) =>
+          `<button type="button" class="cal-picker-item ${calCursor && y === calCursor.y ? "current" : y === thisYear ? "this-year" : ""}" data-cal-picker-year="${y}">${y}년</button>`).join("")}
+        </div>`;
+    } else {
+      inner = `<div class="cal-picker-head">
+          <div class="cal-picker-title">${calPickerYear}년 · 월 선택</div>
+          <button type="button" class="cal-picker-close" data-cal-picker-close="1" aria-label="닫기">✕</button>
+        </div>
+        <div class="cal-picker-grid">${Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
+          `<button type="button" class="cal-picker-item ${calCursor && calPickerYear === calCursor.y && m === calCursor.m ? "current" : ""}" data-cal-picker-month="${m}">${m}월</button>`).join("")}
+        </div>
+        <button type="button" class="cal-picker-back" data-cal-picker-back="1">‹ 연도 다시 선택</button>`;
+    }
+    bd.innerHTML = `<div class="cal-picker">${inner}</div>`;
+    bd.classList.add("open");
+    bd.querySelectorAll("[data-cal-picker-close]").forEach((b) =>
+      b.addEventListener("click", closeCalPicker));
+    bd.querySelectorAll("[data-cal-picker-year]").forEach((b) =>
+      b.addEventListener("click", () => {
+        calPickerYear = Number(b.getAttribute("data-cal-picker-year"));
+        renderCalPicker();
+      }));
+    bd.querySelectorAll("[data-cal-picker-month]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const month = Number(b.getAttribute("data-cal-picker-month"));
+        const year = calPickerYear;
+        closeCalPicker();
+        calJumpTo(year, month);
+        renderTodos();
+      }));
+    const backBtn = bd.querySelector("[data-cal-picker-back]");
+    if (backBtn) backBtn.addEventListener("click", () => {
+      calPickerYear = null;
+      renderCalPicker();
+    });
+    if (calPickerYear === null) {
+      const cur = bd.querySelector(".cal-picker-item.current");
+      if (cur && cur.scrollIntoView) { try { cur.scrollIntoView({ block: "center" }); } catch (e) {} }
+    }
+  }
+  function openCalPicker() {
+    calPickerYear = null;
+    renderCalPicker();
+  }
 
   function todoKindOf(t) {
     return (t && (t.kind === "event" || t.kind === "memo")) ? t.kind : "todo";
@@ -4522,7 +4626,7 @@
     if (calEl) {
       calEl.innerHTML = `<div class="cal-card">
         <div class="cal-head">
-          <div class="cal-title">${calCursor.y}년 ${calCursor.m}월</div>
+          <button type="button" class="cal-title cal-title-btn" data-cal-picker="1" aria-label="연도와 월 선택">${calCursor.y}년 ${calCursor.m}월 <span class="cal-title-caret">▾</span></button>
           <div class="cal-nav">
             <button type="button" data-cal-nav="-1" aria-label="이전 달">‹</button>
             <button type="button" data-cal-today="1">오늘</button>
@@ -4532,6 +4636,8 @@
         <div class="cal-week">${WD_ORDER.map((k) => `<div>${WD_KR[k]}</div>`).join("")}</div>
         <div class="cal-grid">${cells}</div>
       </div>`;
+      const pickerBtn = calEl.querySelector("[data-cal-picker]");
+      if (pickerBtn) pickerBtn.addEventListener("click", openCalPicker);
       calEl.querySelectorAll("[data-cal-nav]").forEach((b) => b.addEventListener("click", () => {
         let m = calCursor.m + Number(b.getAttribute("data-cal-nav"));
         let y = calCursor.y;
