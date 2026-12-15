@@ -27,12 +27,19 @@
       --sky: #0284C7;
       --sky-soft: #E0F2FE;
       --sky-border: #BAE6FD;
-      --author-elanp: #DB2777;
-      --author-elanp-soft: #FCE7F3;
-      --author-seochack: #0284C7;
-      --author-seochack-soft: #E0F2FE;
-      --author-muse: #EA580C;
-      --author-muse-soft: #FFF1E6;
+      /* 종류별 색: 일정 옅은 주황, 할 일 초록, 메모·기록 보라, 기념일 노랑 */
+      --kind-event: #C2410C;
+      --kind-event-soft: #FFF1E6;
+      --kind-event-border: #FFD4BA;
+      --kind-todo: #047857;
+      --kind-todo-soft: #ECFDF5;
+      --kind-todo-border: #A7F3D0;
+      --kind-memo: #7C3AED;
+      --kind-memo-soft: #F5F3FF;
+      --kind-memo-border: #DDD6FE;
+      --kind-anniv: #9A6700;
+      --kind-anniv-soft: #FFF1D6;
+      --kind-anniv-border: #F3D38A;
       --green: #10B981;
       --green-soft: #ECFDF5;
       --urgent-bg: #FEF2F2;
@@ -62,12 +69,18 @@
         --sky: #38BDF8;
         --sky-soft: rgba(56, 189, 248, 0.18);
         --sky-border: rgba(56, 189, 248, 0.35);
-        --author-elanp: #F472B6;
-        --author-elanp-soft: rgba(244, 114, 182, 0.18);
-        --author-seochack: #38BDF8;
-        --author-seochack-soft: rgba(56, 189, 248, 0.18);
-        --author-muse: #FB923C;
-        --author-muse-soft: rgba(251, 146, 60, 0.18);
+        --kind-event: #FDBA74;
+        --kind-event-soft: rgba(251, 146, 60, 0.20);
+        --kind-event-border: rgba(251, 146, 60, 0.40);
+        --kind-todo: #6EE7B7;
+        --kind-todo-soft: rgba(52, 211, 153, 0.18);
+        --kind-todo-border: rgba(52, 211, 153, 0.40);
+        --kind-memo: #C4B5FD;
+        --kind-memo-soft: rgba(167, 139, 250, 0.20);
+        --kind-memo-border: rgba(167, 139, 250, 0.40);
+        --kind-anniv: #FCD34D;
+        --kind-anniv-soft: rgba(245, 158, 11, 0.20);
+        --kind-anniv-border: rgba(245, 158, 11, 0.40);
         --green: #34D399;
         --green-soft: rgba(52, 211, 153, 0.18);
         --urgent-bg: rgba(248, 113, 113, 0.15);
@@ -1059,14 +1072,12 @@
     .cal-num{align-self:flex-start;min-width:21px;height:21px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;padding:0 4px}
     .cal-day.sun .cal-num{color:#E05252}.cal-day.sat .cal-num{color:var(--sky)}
     .cal-day.today.sun .cal-num,.cal-day.today.sat .cal-num{color:var(--accent-text)}
-    .cal-chip{font-size:9.5px;line-height:1.25;font-weight:700;border-radius:5px;padding:1px 4px;background:var(--sky-soft);color:var(--sky);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .cal-chip.kind-todo{background:var(--accent-soft);color:var(--accent)}
-    .cal-chip.kind-memo{background:var(--surface-soft);color:var(--text-muted)}
+    .cal-chip{font-size:9.5px;line-height:1.25;font-weight:700;border-radius:5px;padding:1px 4px;background:var(--kind-event-soft);color:var(--kind-event);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cal-chip.kind-event{background:var(--kind-event-soft);color:var(--kind-event)}
+    .cal-chip.kind-todo{background:var(--kind-todo-soft);color:var(--kind-todo)}
+    .cal-chip.kind-memo{background:var(--kind-memo-soft);color:var(--kind-memo)}
     .cal-chip.done{opacity:.45;text-decoration:line-through}
-    .cal-chip.kind-anniv{background:#FFF1D6;color:#9A6700;border:1px solid #F3D38A}
-    .cal-chip.author-elanp{background:var(--author-elanp-soft);color:var(--author-elanp)}
-    .cal-chip.author-seochack{background:var(--author-seochack-soft);color:var(--author-seochack)}
-    .cal-chip.author-muse{background:var(--author-muse-soft);color:var(--author-muse)}
+    .cal-chip.kind-anniv{background:var(--kind-anniv-soft);color:var(--kind-anniv);border:1px solid var(--kind-anniv-border)}
     .cal-more{font-size:9.5px;color:var(--text-muted);font-weight:700;padding-left:3px}
     .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 8px}
     .cal-day-title{font-size:15px;font-weight:900}
@@ -1093,14 +1104,25 @@
     .gcal-import-btn:disabled{opacity:.5;cursor:default}
     .gcal-import-status{margin-top:6px;font-size:12.5px;color:var(--text-muted);min-height:16px}
     .kind-badge{background:var(--surface-soft);font-weight:700}
-    #todoList .item-card.author-elanp{border-left:5px solid var(--author-elanp)}
-    #todoList .item-card.author-seochack{border-left:5px solid var(--author-seochack)}
-    #todoList .item-card.author-muse{border-left:5px solid var(--author-muse)}
-    .author-name{font-weight:800}
-    .author-name.author-elanp{color:var(--author-elanp)}
-    .author-name.author-seochack{color:var(--author-seochack)}
-    .author-name.author-muse{color:var(--author-muse)}
-    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--sky)}.cal-dot.kind-todo{background:var(--accent)}.cal-dot.kind-memo{background:var(--text-muted)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.author-elanp{background:var(--author-elanp)}.cal-dot.author-seochack{background:var(--author-seochack)}.cal-dot.author-muse{background:var(--author-muse)}.cal-dot.done{opacity:.35}}
+    .kind-badge.kind-event{background:var(--kind-event-soft);color:var(--kind-event);border:1px solid var(--kind-event-border)}
+    .kind-badge.kind-todo{background:var(--kind-todo-soft);color:var(--kind-todo);border:1px solid var(--kind-todo-border)}
+    .kind-badge.kind-memo{background:var(--kind-memo-soft);color:var(--kind-memo);border:1px solid var(--kind-memo-border)}
+    #todoList .item-card.kind-event{border-left:5px solid var(--kind-event)}
+    #todoList .item-card.kind-todo{border-left:5px solid var(--kind-todo)}
+    #todoList .item-card.kind-memo{border-left:5px solid var(--kind-memo)}
+    #todoList .item-card.kind-todo .check-btn{border-color:var(--kind-todo-border)}
+    #todoList .item-card.kind-todo.completed .check-btn{background:var(--kind-todo);border-color:var(--kind-todo);color:#FFFFFF}
+    .author-name{font-weight:800;color:var(--text-muted)}
+    .cal-folder.kind-todo{border-left:5px solid var(--kind-todo)}
+    .cal-folder.kind-memo{border-left:5px solid var(--kind-memo)}
+    .cal-folder.kind-anniv{border-left:5px solid var(--kind-anniv-border)}
+    .cal-folder.kind-todo .cal-folder-toggle{color:var(--kind-todo)}
+    .cal-folder.kind-memo .cal-folder-toggle{color:var(--kind-memo)}
+    .cal-folder.kind-anniv .cal-folder-toggle{color:var(--kind-anniv)}
+    .cal-folder.kind-todo .cal-folder-count{background:var(--kind-todo-soft);color:var(--kind-todo)}
+    .cal-folder.kind-memo .cal-folder-count{background:var(--kind-memo-soft);color:var(--kind-memo)}
+    .cal-folder.kind-anniv .cal-folder-count{background:var(--kind-anniv-soft);color:var(--kind-anniv)}
+    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--kind-event)}.cal-dot.kind-event{background:var(--kind-event)}.cal-dot.kind-todo{background:var(--kind-todo)}.cal-dot.kind-memo{background:var(--kind-memo)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.done{opacity:.35}}
     @media(min-width:421px){.cal-dots{display:none}}
 
     .del-btn {
@@ -1426,6 +1448,7 @@
     .anniv-card {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-left: 5px solid var(--kind-anniv-border);
       border-radius: 14px;
       padding: 13px 14px;
       margin-bottom: 10px;
@@ -2474,7 +2497,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v42";
+  const APP_VERSION = "v43";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -2972,11 +2995,7 @@
   let readWriteTimer = null;
 
   function personKeyOf(name) { return PERSON_KEY[name] || "elanp"; }
-  // 등록자 색: 엘엔프 분홍, 서책방 하늘, 뮤즈 주황. 모르는 이름은 색 없음.
-  function authorClassOf(name) {
-    const key = PERSON_KEY[name];
-    return key ? "author-" + key : "";
-  }
+  // 캘린더 색은 등록한 사람이 아니라 종류별로 통일한다 (일정 주황·할 일 초록·메모 보라·기념일 노랑).
   function personIcon(name) { return PERSON_ICON[name] || "👩"; }
   function personLabel(name) { return personIcon(name) + " " + name; }
   function otherNames(name) { return PERSON_NAMES.filter((n) => n !== (name || state.me)); }
@@ -4795,12 +4814,12 @@
       const items = todosOnDay(all, day);
       const dayAnnivs = annivsOnDay(day);
       const totalCount = items.length + dayAnnivs.length;
-      const chipItems = dayAnnivs.map((a) => ({ text: (a._isPrimary ? "⭐ " : "📅 ") + (a.title || ""), kind: "anniv", done: false, authorClass: "" }))
-        .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done, authorClass: authorClassOf(t.author) })));
+      const chipItems = dayAnnivs.map((a) => ({ text: (a._isPrimary ? "⭐ " : "📅 ") + (a.title || ""), kind: "anniv", done: false }))
+        .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done })));
       const chips = chipItems.slice(0, 2).map((t) =>
-        `<span class="cal-chip kind-${t.kind} ${t.authorClass} ${t.done ? "done" : ""}">${escapeHtml(t.text)}</span>`).join("");
+        `<span class="cal-chip kind-${t.kind} ${t.done ? "done" : ""}">${escapeHtml(t.text)}</span>`).join("");
       const dots = chipItems.slice(0, 4).map((t) =>
-        `<span class="cal-dot kind-${t.kind} ${t.authorClass} ${t.done ? "done" : ""}"></span>`).join("");
+        `<span class="cal-dot kind-${t.kind} ${t.done ? "done" : ""}"></span>`).join("");
       cells += `<button type="button" class="cal-day ${info.m !== calCursor.m ? "other" : ""} ${day === today ? "today" : ""} ${day === calSelectedDay ? "selected" : ""} ${info.wd === "sun" ? "sun" : info.wd === "sat" ? "sat" : ""}" data-cal-day="${day}" aria-label="${info.m}월 ${info.d}일${totalCount ? ", 항목 " + totalCount + "건" : ""}">
         <span class="cal-num">${info.d}</span>${chips}${totalCount > 2 ? `<span class="cal-more">+${totalCount - 2}건</span>` : ""}<span class="cal-dots">${dots}</span>
       </button>`;
@@ -4870,14 +4889,14 @@
       const reminder = todoReminderBadge(t);
       const tone = todoDueTone(t);
       return `<div class="item-meta item-meta-wrap">
-        <span class="tag kind-badge">${todoKindLabel(t)}</span>
+        <span class="tag kind-badge kind-${todoKindOf(t)}">${todoKindLabel(t)}</span>
         ${due ? `<span class="tag due-badge ${tone}">${escapeHtml(due)}</span>` : ""}
         ${reminder ? `<span class="tag remind-badge">${escapeHtml(reminder)}</span>` : ""}
-        <span class="author-name ${authorClassOf(t.author)}">${escapeHtml(t.author || "")}</span>
+        <span class="author-name">${escapeHtml(t.author || "")}</span>
       </div>${t.memo ? `<div class="todo-memo">${escapeHtml(t.memo)}</div>` : ""}`;
     };
     const cardHtml = (t) => `
-        <div class="item-card ${authorClassOf(t.author)} ${t.done ? "completed" : ""} ${editingTodoId === t.id ? "editing" : ""}">
+        <div class="item-card kind-${todoKindOf(t)} ${t.done ? "completed" : ""} ${editingTodoId === t.id ? "editing" : ""}">
           <button class="check-btn" data-todo-toggle="${t.id}" type="button" title="완료 표시">✓</button>
           <div class="item-body" data-todo-toggle="${t.id}">
             <div class="item-title">${escapeHtml(t.text)}</div>
@@ -4932,7 +4951,7 @@
       const def = CAL_FOLDER_DEFS.find((f) => f.key === key);
       const items = key === "anniv" ? allAnnivs : folderItems(key);
       const open = !!calFolderOpen[key];
-      html += `<div class="cal-folder">
+      html += `<div class="cal-folder kind-${key}">
         <div class="cal-folder-head">
           <button type="button" class="cal-folder-toggle" data-folder-toggle="${key}" aria-expanded="${open ? "true" : "false"}">
             <span>${def.label}</span>
