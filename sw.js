@@ -1,4 +1,4 @@
-const CACHE_NAME = "el-seobang-v38";
+const CACHE_NAME = "el-seobang-v39";
 const SHARE_CACHE = "esb-share-v1";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
