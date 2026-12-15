@@ -1067,6 +1067,15 @@
     .cal-folder-body{padding:2px 10px 10px}
     .cal-folder-body .empty{padding:14px 6px}
     .cal-folder-clear{display:flex;justify-content:flex-end;margin-bottom:6px}
+    .cal-subfolder{border:1px solid var(--border);border-radius:12px;margin-top:8px;overflow:hidden;background:var(--surface-soft)}
+    .cal-subfolder-head{display:flex;align-items:center}
+    .cal-subfolder-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--text);font-family:inherit;font-size:14px;font-weight:800;text-align:left;padding:10px 12px;cursor:pointer}
+    .cal-subfolder-toggle:active{background:var(--surface)}
+    .cal-subfolder-body{padding:2px 8px 8px;background:var(--surface)}
+    .gcal-import-wrap{margin:14px 2px 4px;text-align:center}
+    .gcal-import-btn{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);border-radius:999px;padding:8px 16px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+    .gcal-import-btn:disabled{opacity:.5;cursor:default}
+    .gcal-import-status{margin-top:6px;font-size:12.5px;color:var(--text-muted);min-height:16px}
     .kind-badge{background:var(--surface-soft);font-weight:700}
     @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--sky)}.cal-dot.kind-todo{background:var(--accent)}.cal-dot.kind-memo{background:var(--text-muted)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.done{opacity:.35}}
     @media(min-width:421px){.cal-dots{display:none}}
@@ -2390,6 +2399,11 @@
           </div>
         </div>
         <div id="todoList"></div>
+        <div class="gcal-import-wrap">
+          <button id="gcalImportBtn" class="gcal-import-btn" type="button">📥 구글 캘린더 일정 가져오기</button>
+          <input id="gcalImportFile" type="file" accept=".json,application/json" style="display:none;" />
+          <div id="gcalImportStatus" class="gcal-import-status" aria-live="polite"></div>
+        </div>
       </div>
     </section>
 
@@ -2423,7 +2437,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v35";
+  const APP_VERSION = "v36";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4659,6 +4673,67 @@
     calSaveFolderState();
   }
 
+  /* 📂 연도별 하위 폴더: 일정이 수백·수천 건이어도 한 줄씩만 보이게 묶는다.
+     다가오는 항목은 연도 오름차순(올해 남은 것 → 내년 …), 지난 항목은 연도 내림차순.
+     지난 연도 폴더는 기본 접힘, 현재·다가오는 폴더는 기본 펼침.
+     접힌 폴더의 항목은 DOM에 렌더링하지 않는다. */
+  const CAL_SUBFOLDER_WORD = { event: "일정", todo: "할 일", memo: "메모" };
+  function calGroupByYear(items, todayDay, kind) {
+    const word = CAL_SUBFOLDER_WORD[kind] || "항목";
+    const todayYear = dayInfo(todayDay).y;
+    const groups = new Map();
+    const put = (key, label, year, upcoming, defaultOpen, t) => {
+      if (!groups.has(key)) groups.set(key, { key, label, year, upcoming, defaultOpen, items: [] });
+      groups.get(key).items.push(t);
+    };
+    (items || []).forEach((t) => {
+      const baseDay = todoDayNumberOf(t);
+      if (baseDay === null) {
+        put("nodate", "날짜 없음", -1, false, false, t);
+        return;
+      }
+      let effDay = baseDay;
+      let upcoming = false;
+      if (kind === "memo") {
+        // 메모·기록은 올해 것이 바로 보이도록 올해 폴더를 펼친 상태로 둔다.
+        const y = dayInfo(baseDay).y;
+        if (y >= todayYear) put("up-" + y, y + "년", y, true, true, t);
+        else put("past-" + y, y + "년", y, false, false, t);
+        return;
+      }
+      if (!t.done) {
+        const occ = nextTodoOccurrence(t, dayStartMs(todayDay, 0, 0));
+        if (occ !== null) { upcoming = true; effDay = kstDayOf(occ); }
+      }
+      const y = dayInfo(effDay).y;
+      if (upcoming) {
+        put("up-" + y, y === todayYear ? y + "년 남은 " + word : y + "년", y, true, true, t);
+      } else {
+        put("past-" + y, y === todayYear ? y + "년 지난 " + word : y + "년", y, false, false, t);
+      }
+    });
+    const list = Array.from(groups.values());
+    const ups = list.filter((g) => g.upcoming).sort((a, b) => a.year - b.year);
+    const pasts = list.filter((g) => !g.upcoming).sort((a, b) => b.year - a.year);
+    return ups.concat(pasts);
+  }
+  let calSubfolderOpen = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("esb_cal_subfolder_open") || "null");
+      return (saved && typeof saved === "object") ? saved : {};
+    } catch (e) { return {}; }
+  })();
+  function calSubfolderIsOpen(kind, group) {
+    const v = calSubfolderOpen[kind + ":" + group.key];
+    return typeof v === "boolean" ? v : !!group.defaultOpen;
+  }
+  function calToggleSubfolder(kind, groupKey, defaultOpen) {
+    const id = kind + ":" + groupKey;
+    const cur = typeof calSubfolderOpen[id] === "boolean" ? calSubfolderOpen[id] : !!defaultOpen;
+    calSubfolderOpen[id] = !cur;
+    try { localStorage.setItem("esb_cal_subfolder_open", JSON.stringify(calSubfolderOpen)); } catch (e) {}
+  }
+
   function renderTodos() {
     const list = document.getElementById("todoList");
     const calEl = document.getElementById("calendarView");
@@ -4830,9 +4905,27 @@
         if (key === "todo" && items.some((t) => t.done)) {
           html += `<div class="cal-folder-clear"><button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button></div>`;
         }
-        html += items.length
-          ? (key === "anniv" ? items.map(annivCardHtml).join("") : items.map(cardHtml).join(""))
-          : `<div class="empty">${folderEmptyText[key]}</div>`;
+        if (!items.length) {
+          html += `<div class="empty">${folderEmptyText[key]}</div>`;
+        } else if (key === "anniv") {
+          html += items.map(annivCardHtml).join("");
+        } else {
+          calGroupByYear(items, today, key).forEach((g) => {
+            const gOpen = calSubfolderIsOpen(key, g);
+            html += `<div class="cal-subfolder">
+              <div class="cal-subfolder-head">
+                <button type="button" class="cal-subfolder-toggle" data-subfolder-toggle="${key}|${g.key}" data-subfolder-default="${g.defaultOpen ? "1" : "0"}" aria-expanded="${gOpen ? "true" : "false"}">
+                  <span>${escapeHtml(g.label)}</span>
+                  <span class="cal-folder-count">${g.items.length}건</span>
+                  <span class="cal-folder-caret">${gOpen ? "▾" : "▸"}</span>
+                </button>
+              </div>`;
+            if (gOpen) {
+              html += `<div class="cal-subfolder-body">${g.items.map(cardHtml).join("")}</div>`;
+            }
+            html += `</div>`;
+          });
+        }
         html += `</div>`;
       }
       html += `</div>`;
@@ -4848,6 +4941,13 @@
     list.querySelectorAll("[data-folder-move]").forEach((el) => {
       el.addEventListener("click", () => {
         calMoveFolder(el.getAttribute("data-folder-move"), Number(el.getAttribute("data-folder-dir")));
+        renderTodos();
+      });
+    });
+    list.querySelectorAll("[data-subfolder-toggle]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const parts = String(el.getAttribute("data-subfolder-toggle") || "").split("|");
+        calToggleSubfolder(parts[0], parts[1], el.getAttribute("data-subfolder-default") === "1");
         renderTodos();
       });
     });
@@ -5898,6 +5998,96 @@
     }
   }
   document.getElementById("todoAddBtn").addEventListener("click", saveTodo);
+
+  /* 📥 구글 캘린더 일정 가져오기: JSON 파일(배열)을 읽어 /todos 아래에 저장한다.
+     이미 있는 id는 건너뛰어 다시 눌러도 중복되지 않는다. */
+  let gcalImporting = false;
+  function gcalValidateItems(data) {
+    if (!Array.isArray(data)) return null;
+    for (const item of data) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      if (typeof item.id !== "string" || !item.id || /[\/.\$#\[\]]/.test(item.id)) return null;
+      if (typeof item.text !== "string" || !item.text) return null;
+      if (item.dueDate !== undefined) {
+        const dm = String(item.dueDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!dm || Number(dm[2]) < 1 || Number(dm[2]) > 12 || Number(dm[3]) < 1 || Number(dm[3]) > 31) return null;
+      }
+    }
+    return data;
+  }
+  function gcalPlanImport(data, existing) {
+    const seen = new Set();
+    const toImport = [];
+    let skipped = 0;
+    data.forEach((item) => {
+      if (seen.has(item.id) || (existing && existing[item.id])) { skipped++; return; }
+      seen.add(item.id);
+      toImport.push(item);
+    });
+    return { toImport, skipped };
+  }
+  async function gcalImportFile(file) {
+    if (gcalImporting || !file) return;
+    const btn = document.getElementById("gcalImportBtn");
+    const status = document.getElementById("gcalImportStatus");
+    let data = null;
+    try {
+      data = gcalValidateItems(JSON.parse(await file.text()));
+    } catch (e) { data = null; }
+    if (!data) {
+      await appAlert("파일 형식이 올바르지 않아 아무것도 가져오지 않았어요.\n구글 캘린더 일정 JSON 파일인지 확인해 주세요.");
+      return;
+    }
+    const plan = gcalPlanImport(data, state.todos || {});
+    if (!plan.toImport.length) {
+      await appAlert("가져올 새 일정이 없어요.\n파일 " + data.length + "건이 모두 이미 들어 있어요.");
+      return;
+    }
+    const ok = await showModal({
+      msg: "구글 캘린더 일정을 가져올까요?\n\n가져올 일정: " + plan.toImport.length + "건"
+        + (plan.skipped ? "\n이미 있어 건너뜀: " + plan.skipped + "건" : ""),
+      showInput: false, okText: "가져오기",
+    });
+    if (!ok) return;
+    gcalImporting = true;
+    if (btn) btn.disabled = true;
+    let done = 0, failed = 0;
+    const total = plan.toImport.length;
+    const paint = () => { if (status) status.textContent = "가져오는 중… " + done + "/" + total; };
+    paint();
+    try {
+      for (let i = 0; i < total; i += 20) {
+        const batch = plan.toImport.slice(i, i + 20);
+        const results = await Promise.allSettled(batch.map((item) => dbRequest("/todos/" + item.id, "PUT", item)));
+        results.forEach((r, j) => {
+          if (r.status === "fulfilled") state.todos[batch[j].id] = batch[j];
+          else failed++;
+        });
+        done += batch.length;
+        paint();
+      }
+    } finally {
+      gcalImporting = false;
+      if (btn) btn.disabled = false;
+    }
+    const imported = total - failed;
+    if (status) status.textContent = "가져오기 완료: " + imported + "건"
+      + (plan.skipped ? " · 건너뜀 " + plan.skipped + "건" : "")
+      + (failed ? " · 실패 " + failed + "건" : "");
+    renderAll();
+    await appAlert("구글 캘린더 일정을 가져왔어요.\n\n가져온 일정: " + imported + "건"
+      + (plan.skipped ? "\n이미 있어 건너뜀: " + plan.skipped + "건" : "")
+      + (failed ? "\n실패: " + failed + "건 (인터넷 연결을 확인하고 다시 시도해 주세요)" : ""));
+  }
+  document.getElementById("gcalImportBtn").addEventListener("click", () => {
+    if (gcalImporting) return;
+    document.getElementById("gcalImportFile").click();
+  });
+  document.getElementById("gcalImportFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    gcalImportFile(file);
+  });
   document.getElementById("todoInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); saveTodo(); }
   });
