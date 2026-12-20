@@ -2550,7 +2550,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v51";
+  const APP_VERSION = "v52";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4800,6 +4800,7 @@
   const calFolderState = calLoadFolderState();
   let calFolderOrder = calFolderState.order;
   let calFolderOpen = calFolderState.open;
+  const recordOpen = {};
   function calSaveFolderState() {
     try {
       localStorage.setItem("esb_cal_folder_order", JSON.stringify(calFolderOrder));
@@ -5098,11 +5099,6 @@
     };
     const recordsHtml = () => `<div class="mini-block">
         <div class="mini-block-title">기록</div>
-        <div class="mini-add-row">
-          <input class="text-input" type="text" maxlength="80" placeholder="항목 입력 (예: 샴푸, 분리수거)" data-keep="recordTitleInput" id="recordTitleInput" />
-          <input class="text-input" type="date" value="${todayKstStr()}" data-keep="recordFirstDate" id="recordFirstDate" aria-label="첫 기록 날짜" />
-          <button class="mini-add-btn" type="button" id="recordAddBtn">추가</button>
-        </div>
         ${recordItems.length ? recordItems.map((r) => {
           const entries = recordEntriesOf(r);
           const last = entries.length ? entries[entries.length - 1] : null;
@@ -5110,12 +5106,17 @@
           const nowLabel = elapsed === null ? "기록 없음"
             : elapsed === 0 ? "오늘 기록"
             : elapsed > 0 ? elapsed + "일 지남" : (-elapsed) + "일 뒤";
+          const recOpen = !!recordOpen[r.id];
           return `<div class="record-card">
             <div class="record-head">
-              <span class="record-title">${escapeHtml(r.title || "")}</span>
+              <button type="button" data-record-toggle="${r.id}" aria-expanded="${recOpen ? "true" : "false"}" style="flex:1; text-align:left; background:none; border:none; padding:0; cursor:pointer; font:inherit;">
+                <span class="record-title">${escapeHtml(r.title || "")}</span>
+                <span style="color:var(--text-muted); font-size:12px;"> ${recOpen ? "▾" : "▸"}</span>
+              </button>
               <span class="record-now">${nowLabel}</span>
               <button class="del-btn" type="button" data-record-del="${r.id}" aria-label="항목 삭제">✕</button>
             </div>
+            ${recOpen ? `
             ${entries.length ? `<ul class="record-history">${entries.map((e, i) => {
               const gap = i > 0 ? dayNumberOf(e.date) - dayNumberOf(entries[i - 1].date) : null;
               return `<li><span class="rec-date">${recDateLabel(e.date)}</span>${gap !== null ? `<span class="rec-gap">이전보다 ${gap}일</span>` : `<span class="rec-gap">첫 기록</span>`}<button class="del-btn rec-del" type="button" data-record-entry-del="${r.id}|${e.id}" aria-label="이 날짜 삭제">✕</button></li>`;
@@ -5123,7 +5124,7 @@
             <div class="record-add-row">
               <input class="text-input" type="date" value="${todayKstStr()}" data-keep="recordDate-${r.id}" id="recordDate-${r.id}" aria-label="기록할 날짜" />
               <button class="mini-add-btn" type="button" data-record-entry-add="${r.id}">오늘 기록 추가</button>
-            </div>
+            </div>` : ""}
           </div>`;
         }).join("") : '<div class="mini-empty">아직 없어요. 샴푸를 새로 쓴 날, 분리수거한 날처럼 날짜를 쌓아 두고 간격을 볼 수 있어요.</div>'}
       </div>`;
@@ -5199,6 +5200,13 @@
     list.querySelectorAll("[data-folder-toggle]").forEach((el) => {
       el.addEventListener("click", () => {
         calToggleFolder(el.getAttribute("data-folder-toggle"));
+        renderTodos();
+      });
+    });
+    list.querySelectorAll("[data-record-toggle]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const rid = el.getAttribute("data-record-toggle");
+        recordOpen[rid] = !recordOpen[rid];
         renderTodos();
       });
     });

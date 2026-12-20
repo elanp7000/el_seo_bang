@@ -1,5 +1,4 @@
-const CACHE_NAME = "el-seobang-v51";
-const SHARE_CACHE = "esb-share-v1";
+const CACHE_NAME = "el-seobang-v52";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -11,64 +10,12 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-
-/* ===== 📤 공유 대상(Web Share Target) =====
-   휴대전화 공유 목록에서 엘서방을 고르면 POST ./share 로 들어온다.
-   정적 호스팅이라 서버가 없으므로 여기서 가로채 임시 저장하고 톡방으로 보낸다. */
-async function handleShareTarget(request) {
-  const scope = self.registration.scope;
-  const metaUrl = new URL("./share-data/meta.json", scope).toString();
-  try {
-    const form = await request.formData();
-    const title = String(form.get("title") || "");
-    const text = String(form.get("text") || "");
-    const url = String(form.get("url") || "");
-    const files = form.getAll("files").filter((f) => f && typeof f === "object" && f.size > 0);
-    const cache = await caches.open(SHARE_CACHE);
-    // 이전에 남은 공유 내용이 있으면 먼저 비운다.
-    const oldKeys = await cache.keys();
-    await Promise.all(oldKeys.map((k) => cache.delete(k)));
-    const meta = { title, text, url, files: [], at: Date.now() };
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      const key = new URL("./share-data/file-" + i, scope).toString();
-      await cache.put(key, new Response(f, {
-        headers: {
-          "Content-Type": f.type || "application/octet-stream",
-          "X-File-Name": encodeURIComponent(f.name || ("shared-" + i)),
-        },
-      }));
-      meta.files.push({ key, name: f.name || ("shared-" + i), type: f.type || "application/octet-stream", size: f.size || 0 });
-    }
-    await cache.put(metaUrl, new Response(JSON.stringify(meta), {
-      headers: { "Content-Type": "application/json" },
-    }));
-  } catch (e) {
-    // 저장에 실패해도 앱은 열어 준다. 앱 쪽에서 안내한다.
-    try {
-      const cache = await caches.open(SHARE_CACHE);
-      await cache.put(metaUrl, new Response(JSON.stringify({ error: true, files: [] }), {
-        headers: { "Content-Type": "application/json" },
-      }));
-    } catch (e2) {}
-  }
-  return Response.redirect(new URL("./?tab=chat&share=1", scope).toString(), 303);
-}
-
 self.addEventListener("fetch", (event) => {
-  if (event.request.method === "POST") {
-    let p = "";
-    try { p = new URL(event.request.url).pathname; } catch (e) {}
-    if (p.endsWith("/share")) {
-      event.respondWith(handleShareTarget(event.request));
-    }
-    return;
-  }
   if (event.request.method !== "GET" || !event.request.url.startsWith(self.location.origin)) {
     return;
   }
