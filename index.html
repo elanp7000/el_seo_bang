@@ -1097,7 +1097,32 @@
     .cal-subfolder-head{display:flex;align-items:center}
     .cal-subfolder-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:8px;border:none;background:transparent;color:var(--text);font-family:inherit;font-size:14px;font-weight:800;text-align:left;padding:10px 12px;cursor:pointer}
     .cal-subfolder-toggle:active{background:var(--surface)}
-    .cal-subfolder-body{padding:2px 8px 8px;background:var(--surface)}
+        .cal-subfolder-body{padding:2px 8px 8px;background:var(--surface)}
+    /* ✅ 날짜 없는 할 일 체크 목록 / 🗂️ 경과 기록 이력 */
+    .mini-block{border:1px solid var(--border);border-radius:12px;margin-top:8px;padding:10px;background:var(--surface-soft)}
+    .mini-block-title{font-size:13.5px;font-weight:900;margin:0 2px 8px}
+    .mini-add-row{display:flex;gap:6px;margin-bottom:8px}
+    .mini-add-row .text-input{flex:1;min-width:0}
+    .mini-add-row input[type="date"].text-input{flex:0 1 148px}
+    .mini-add-btn{flex:0 0 auto;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:0 14px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+    .check-row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 10px;margin-top:6px}
+    .check-row .check-btn{flex:0 0 auto}
+    .check-row.done .check-btn{background:var(--kind-todo);border-color:var(--kind-todo);color:#FFFFFF}
+    .check-row .check-text{flex:1;min-width:0;font-size:14.5px;font-weight:700;word-break:break-word}
+    .check-row.done .check-text{color:var(--text-muted);text-decoration:line-through}
+    .check-row .check-author{font-size:11.5px;font-weight:800;color:var(--text-muted);flex:0 0 auto}
+    .mini-empty{font-size:13px;color:var(--text-muted);padding:6px 2px}
+    .record-card{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--kind-memo);border-radius:10px;padding:10px;margin-top:8px}
+    .record-head{display:flex;align-items:center;gap:8px}
+    .record-title{flex:1;min-width:0;font-size:15px;font-weight:900;word-break:break-word}
+    .record-now{flex:0 0 auto;font-size:12.5px;font-weight:900;color:var(--kind-memo)}
+    .record-history{margin:8px 0 0;padding:0;list-style:none}
+    .record-history li{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 2px;border-top:1px dashed var(--border)}
+    .record-history .rec-date{font-weight:800}
+    .record-history .rec-gap{color:var(--text-muted);font-weight:700}
+    .record-history .rec-del{margin-left:auto}
+    .record-add-row{display:flex;gap:6px;margin-top:8px}
+    .record-add-row input[type="date"].text-input{flex:1;min-width:0}
     .gcal-import-wrap{margin:14px 2px 4px;text-align:center}
     .gcal-import-btn{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);border-radius:999px;padding:8px 16px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
     .gcal-import-btn:disabled{opacity:.5;cursor:default}
@@ -2511,7 +2536,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v46";
+  const APP_VERSION = "v47";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -2551,6 +2576,8 @@
     messages: {},
     anniversaries: {},
     coupons: {},
+    checklist: {},
+    records: {},
     memo: null,
     homeBanner: localStorage.getItem("esb_banner") || "orb",
     category: "당장 살 것",
@@ -4320,6 +4347,8 @@
         applyPendingMessages();
         state.anniversaries = data.anniversaries || {};
         state.coupons = data.coupons || {};
+        state.checklist = data.checklist || {};
+        state.records = data.records || {};
         state.memo = data.memo || null;
         state.reads = data.reads || {};
         state.settings = data.settings || {};
@@ -4342,6 +4371,8 @@
         applyPendingMessages();
         state.anniversaries = cached.anniversaries || {};
         state.coupons = cached.coupons || {};
+        state.checklist = cached.checklist || {};
+        state.records = cached.records || {};
         state.memo = cached.memo || null;
         state.reads = cached.reads || {};
         state.settings = cached.settings || {};
@@ -4969,6 +5000,73 @@
         </div>
       </div>`;
     };
+
+    /* ✅ 날짜 없는 할 일 체크 목록: 끝나지 않은 것이 위, 체크한 것은 아래 */
+    const checklistItems = arrFromObj(state.checklist).sort((a, b) => {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      if (a.done) return (b.done_at || b.created_at || "").localeCompare(a.done_at || a.created_at || "");
+      return (a.created_at || "").localeCompare(b.created_at || "");
+    });
+    const checklistHtml = () => `<div class="mini-block">
+        <div class="mini-block-title">날짜 없이 챙길 일</div>
+        <div class="mini-add-row">
+          <input class="text-input" type="text" maxlength="120" placeholder="할 일 입력 (예: 우산 수리 맡기기)" data-keep="checklistInput" id="checklistInput" />
+          <button class="mini-add-btn" type="button" id="checklistAddBtn">추가</button>
+        </div>
+        ${checklistItems.length ? checklistItems.map((c) => `<div class="check-row ${c.done ? "done" : ""}">
+          <button class="check-btn" type="button" data-check-toggle="${c.id}" title="완료 표시">✓</button>
+          <span class="check-text">${escapeHtml(c.text || "")}</span>
+          <span class="check-author">${escapeHtml(c.author || "")}</span>
+          <button class="del-btn" type="button" data-check-del="${c.id}" aria-label="삭제">✕</button>
+        </div>`).join("") : '<div class="mini-empty">아직 없어요. 날짜가 정해지지 않은 일을 적어 두면 끝날 때까지 여기 남아 있어요.</div>'}
+      </div>`;
+    /* 🗂️ 경과 기록: 항목 아래에 날짜가 쌓이고 간격과 현재 경과를 보여 준다 */
+    const recordEntriesOf = (r) => arrFromObj(r && r.entries)
+      .filter((e) => dayNumberOf(e.date) !== null)
+      .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.created_at || "").localeCompare(b.created_at || ""));
+    const recordItems = arrFromObj(state.records).sort((a, b) => {
+      const la = recordEntriesOf(a), lb = recordEntriesOf(b);
+      const da = la.length ? la[la.length - 1].date : "";
+      const db = lb.length ? lb[lb.length - 1].date : "";
+      return db.localeCompare(da) || (b.created_at || "").localeCompare(a.created_at || "");
+    });
+    const recDateLabel = (dateStr) => {
+      const d = dayNumberOf(dateStr);
+      if (d === null) return dateStr || "";
+      const i = dayInfo(d);
+      return i.y + "년 " + i.m + "월 " + i.d + "일";
+    };
+    const recordsHtml = () => `<div class="mini-block">
+        <div class="mini-block-title">경과 기록 · 날짜가 쌓이는 기록</div>
+        <div class="mini-add-row">
+          <input class="text-input" type="text" maxlength="80" placeholder="항목 입력 (예: 샴푸, 분리수거)" data-keep="recordTitleInput" id="recordTitleInput" />
+          <input class="text-input" type="date" value="${todayKstStr()}" data-keep="recordFirstDate" id="recordFirstDate" aria-label="첫 기록 날짜" />
+          <button class="mini-add-btn" type="button" id="recordAddBtn">추가</button>
+        </div>
+        ${recordItems.length ? recordItems.map((r) => {
+          const entries = recordEntriesOf(r);
+          const last = entries.length ? entries[entries.length - 1] : null;
+          const elapsed = last ? today - dayNumberOf(last.date) : null;
+          const nowLabel = elapsed === null ? "기록 없음"
+            : elapsed === 0 ? "오늘 기록"
+            : elapsed > 0 ? elapsed + "일 지남" : (-elapsed) + "일 뒤";
+          return `<div class="record-card">
+            <div class="record-head">
+              <span class="record-title">${escapeHtml(r.title || "")}</span>
+              <span class="record-now">${nowLabel}</span>
+              <button class="del-btn" type="button" data-record-del="${r.id}" aria-label="항목 삭제">✕</button>
+            </div>
+            ${entries.length ? `<ul class="record-history">${entries.map((e, i) => {
+              const gap = i > 0 ? dayNumberOf(e.date) - dayNumberOf(entries[i - 1].date) : null;
+              return `<li><span class="rec-date">${recDateLabel(e.date)}</span>${gap !== null ? `<span class="rec-gap">이전보다 ${gap}일</span>` : `<span class="rec-gap">첫 기록</span>`}<button class="del-btn rec-del" type="button" data-record-entry-del="${r.id}|${e.id}" aria-label="이 날짜 삭제">✕</button></li>`;
+            }).join("")}</ul>` : ""}
+            <div class="record-add-row">
+              <input class="text-input" type="date" value="${todayKstStr()}" data-keep="recordDate-${r.id}" id="recordDate-${r.id}" aria-label="기록할 날짜" />
+              <button class="mini-add-btn" type="button" data-record-entry-add="${r.id}">오늘 기록 추가</button>
+            </div>
+          </div>`;
+        }).join("") : '<div class="mini-empty">아직 없어요. 샴푸를 새로 쓴 날, 분리수거한 날처럼 날짜를 쌓아 두고 간격을 볼 수 있어요.</div>'}
+      </div>`;
     const folderEmptyText = {
       todo: "등록된 할 일이 없어요.",
       memo: "등록된 메모·기록이 없어요.",
@@ -4993,6 +5091,8 @@
         if (key === "todo" && items.some((t) => t.done)) {
           html += `<div class="cal-folder-clear"><button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button></div>`;
         }
+        if (key === "todo") html += checklistHtml();
+        if (key === "memo") html += recordsHtml();
         if (!items.length) {
           html += `<div class="empty">${folderEmptyText[key]}</div>`;
         } else if (key === "anniv") {
@@ -5018,7 +5118,18 @@
       }
       html += `</div>`;
     });
+    const keptInputs = {};
+    let keptFocus = null;
+    list.querySelectorAll("[data-keep]").forEach((el) => {
+      keptInputs[el.getAttribute("data-keep")] = el.value;
+      if (document.activeElement === el) keptFocus = el.getAttribute("data-keep");
+    });
     list.innerHTML = html;
+    list.querySelectorAll("[data-keep]").forEach((el) => {
+      const k = el.getAttribute("data-keep");
+      if (Object.prototype.hasOwnProperty.call(keptInputs, k)) el.value = keptInputs[k];
+      if (keptFocus === k && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+    });
 
     list.querySelectorAll("[data-folder-toggle]").forEach((el) => {
       el.addEventListener("click", () => {
@@ -5061,6 +5172,103 @@
         delete state.anniversaries[id];
         renderAll();
         await dbRequest("/anniversaries/" + id, "DELETE");
+      });
+    });
+
+
+    /* ✅ 체크 목록 동작 */
+    const addChecklistItem = async () => {
+      const input = document.getElementById("checklistInput");
+      const text = input ? input.value.trim() : "";
+      if (!text) return;
+      const id = genId();
+      const item = { text, done: false, author: state.me, created_at: nowIso() };
+      state.checklist[id] = item;
+      if (input) input.value = "";
+      renderAll();
+      await dbRequest("/checklist/" + id, "PUT", item);
+    };
+    const checklistAddBtn = document.getElementById("checklistAddBtn");
+    if (checklistAddBtn) checklistAddBtn.addEventListener("click", addChecklistItem);
+    const checklistInput = document.getElementById("checklistInput");
+    if (checklistInput) checklistInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addChecklistItem(); });
+    list.querySelectorAll("[data-check-toggle]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-check-toggle");
+        const item = state.checklist[id];
+        if (!item) return;
+        item.done = !item.done;
+        item.done_at = item.done ? nowIso() : null;
+        renderAll();
+        await dbRequest("/checklist/" + id, "PUT", item);
+      });
+    });
+    list.querySelectorAll("[data-check-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-check-del");
+        const item = state.checklist[id];
+        if (!item) return;
+        if (!(await appConfirm(`"${item.text}" 지우겠습니까?`))) return;
+        delete state.checklist[id];
+        renderAll();
+        await dbRequest("/checklist/" + id, "DELETE");
+      });
+    });
+    /* 🗂️ 경과 기록 동작 */
+    const addRecordItem = async () => {
+      const titleEl = document.getElementById("recordTitleInput");
+      const dateEl = document.getElementById("recordFirstDate");
+      const title = titleEl ? titleEl.value.trim() : "";
+      if (!title) return;
+      const firstDate = (dateEl && dayNumberOf(dateEl.value) !== null) ? dateEl.value : todayKstStr();
+      const id = genId();
+      const entryId = genId();
+      const item = { title, author: state.me, created_at: nowIso(),
+        entries: { [entryId]: { date: firstDate, author: state.me, created_at: nowIso() } } };
+      state.records[id] = item;
+      if (titleEl) titleEl.value = "";
+      renderAll();
+      await dbRequest("/records/" + id, "PUT", item);
+    };
+    const recordAddBtn = document.getElementById("recordAddBtn");
+    if (recordAddBtn) recordAddBtn.addEventListener("click", addRecordItem);
+    const recordTitleInput = document.getElementById("recordTitleInput");
+    if (recordTitleInput) recordTitleInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addRecordItem(); });
+    list.querySelectorAll("[data-record-entry-add]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-record-entry-add");
+        const item = state.records[id];
+        if (!item) return;
+        const dateEl = document.getElementById("recordDate-" + id);
+        const date = (dateEl && dayNumberOf(dateEl.value) !== null) ? dateEl.value : todayKstStr();
+        if (!item.entries) item.entries = {};
+        const entryId = genId();
+        const entry = { date, author: state.me, created_at: nowIso() };
+        item.entries[entryId] = entry;
+        renderAll();
+        await dbRequest("/records/" + id + "/entries/" + entryId, "PUT", entry);
+      });
+    });
+    list.querySelectorAll("[data-record-entry-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const parts = String(btn.getAttribute("data-record-entry-del") || "").split("|");
+        const item = state.records[parts[0]];
+        if (!item || !item.entries || !item.entries[parts[1]]) return;
+        if (!(await appConfirm(`${item.entries[parts[1]].date} 기록을 지우겠습니까?`))) return;
+        delete item.entries[parts[1]];
+        renderAll();
+        await dbRequest("/records/" + parts[0] + "/entries/" + parts[1], "DELETE");
+      });
+    });
+    list.querySelectorAll("[data-record-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-record-del");
+        const item = state.records[id];
+        if (!item) return;
+        if (!(await appConfirm(`"${item.title}" 항목과 쌓인 기록을 모두 지우겠습니까?`))) return;
+        delete state.records[id];
+        renderAll();
+        await dbRequest("/records/" + id, "DELETE");
       });
     });
 
