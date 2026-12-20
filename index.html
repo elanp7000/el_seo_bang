@@ -2536,7 +2536,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v47";
+  const APP_VERSION = "v48";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -5008,7 +5008,7 @@
       return (a.created_at || "").localeCompare(b.created_at || "");
     });
     const checklistHtml = () => `<div class="mini-block">
-        <div class="mini-block-title">날짜 없이 챙길 일</div>
+        <div class="mini-block-title">할 일</div>
         <div class="mini-add-row">
           <input class="text-input" type="text" maxlength="120" placeholder="할 일 입력 (예: 우산 수리 맡기기)" data-keep="checklistInput" id="checklistInput" />
           <button class="mini-add-btn" type="button" id="checklistAddBtn">추가</button>
