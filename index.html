@@ -2216,9 +2216,10 @@
       </div>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab-btn" data-tab="shopping" type="button">🛒 살 것 <span id="cntShopping" class="tab-count">0</span></button>
+      <button class="tab-btn" data-tab="shopping" type="button">🛒 살것 <span id="cntShopping" class="tab-count">0</span></button>
+      <button class="tab-btn" data-tab="tasks" type="button">✅ 할일</button>
+      <button class="tab-btn" data-tab="calendar" type="button">📅 캘린더</button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="todos" type="button">📅 캘린더</button>
       <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
     </nav>
   </header>
@@ -2359,7 +2360,7 @@
         <button id="todoComposerToggle" class="todo-composer-toggle" type="button" aria-expanded="false" aria-controls="todoComposerCard">
           <span class="tct-left">
             <span id="todoComposerToggleIcon" class="tct-icon">＋</span>
-            <span id="todoComposerToggleText" class="tct-text">새 일정·할 일·메모·기념일 추가</span>
+            <span id="todoComposerToggleText" class="tct-text">새 일정·기념일 추가</span>
           </span>
           <span class="tct-caret" aria-hidden="true">▾</span>
         </button>
@@ -2493,7 +2494,7 @@
           </div>
         </div>
         <div id="todoList"></div>
-        <div class="gcal-import-wrap">
+        <div class="gcal-import-wrap" id="gcalImportWrap">
           <button id="gcalImportBtn" class="gcal-import-btn" type="button">📥 구글 캘린더 일정 가져오기</button>
           <input id="gcalImportFile" type="file" accept=".json,application/json" style="display:none;" />
           <div id="gcalImportStatus" class="gcal-import-status" aria-live="polite"></div>
@@ -2536,7 +2537,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v48";
+  const APP_VERSION = "v49";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4583,6 +4584,14 @@
   }
 
   /* 🗓️ 캘린더 상태: 보고 있는 달과 선택한 날 */
+  /* 섹션 분리: 캘린더(일정·기념일)와 할일(할 일·기록·메모)이 같은 달력 모양을 나눠 쓴다 */
+  let calSection = "calendar"; // "calendar" | "tasks"
+  const CAL_SECTION_KINDS = { calendar: ["event"], tasks: ["todo", "memo"] };
+  const CAL_SECTION_FOLDERS = { calendar: ["anniv"], tasks: ["todo", "memo"] };
+  function calSectionItems(all) {
+    const kinds = CAL_SECTION_KINDS[calSection] || [];
+    return all.filter((t) => kinds.indexOf(todoKindOf(t)) !== -1);
+  }
   let calCursor = null; // {y, m(1-12)}
   let calSelectedDay = null; // dayNumber
   let calPickerYear = null; // 연월 선택에서 고른 연도
@@ -4789,7 +4798,16 @@
     calSaveFolderState();
   }
   function calMoveFolder(key, dir) {
-    calFolderOrder = calMoveFolderOrder(calFolderOrder, key, dir);
+    // 지금 섹션에 보이는 폴더끼리만 자리를 바꾼다.
+    const visible = calFolderOrder.filter((k) => (CAL_SECTION_FOLDERS[calSection] || []).indexOf(k) !== -1);
+    const vi = visible.indexOf(key);
+    const vj = vi + (dir < 0 ? -1 : 1);
+    if (vi === -1 || vj < 0 || vj >= visible.length) return;
+    const other = visible[vj];
+    const order = calFolderOrder.slice();
+    const i = order.indexOf(key), j = order.indexOf(other);
+    order[i] = other; order[j] = key;
+    calFolderOrder = order;
     calSaveFolderState();
   }
 
@@ -4857,7 +4875,7 @@
   function renderTodos() {
     const list = document.getElementById("todoList");
     const calEl = document.getElementById("calendarView");
-    const all = arrFromObj(state.todos);
+    const all = calSectionItems(arrFromObj(state.todos));
     const today = kstDayOf(Date.now());
     if (calSelectedDay === null) calSelectedDay = today;
     if (!calCursor) { const ti = dayInfo(calSelectedDay); calCursor = { y: ti.y, m: ti.m }; }
@@ -4870,7 +4888,7 @@
       const day = startDay + i;
       const info = dayInfo(day);
       const items = todosOnDay(all, day);
-      const dayAnnivs = annivsOnDay(day);
+      const dayAnnivs = calSection === "calendar" ? annivsOnDay(day) : [];
       const totalCount = items.length + dayAnnivs.length;
       const chipItems = dayAnnivs.map((a) => ({ text: (a._isPrimary ? "⭐ " : "📅 ") + (a.title || ""), kind: "anniv", done: false }))
         .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done })));
@@ -4924,7 +4942,7 @@
     const selInfo = dayInfo(calSelectedDay);
     const selLabel = (calSelectedDay === today ? "오늘 · " : "") + selInfo.m + "월 " + selInfo.d + "일(" + WD_KR[selInfo.wd] + ")";
     const dayItems = todosOnDay(all, calSelectedDay);
-    const selAnnivs = annivsOnDay(calSelectedDay);
+    const selAnnivs = calSection === "calendar" ? annivsOnDay(calSelectedDay) : [];
     // 폴더별 항목: 다가오는 것 먼저, 완료·지난 것은 뒤에
     const folderItems = (kind) => {
       const items = all.filter((t) => todoKindOf(t) === kind);
@@ -4939,7 +4957,9 @@
           || (b.t.created_at || "").localeCompare(a.t.created_at || "")).map((x) => x.t);
       return upcoming.concat(rest);
     };
-    const allAnnivs = arrFromObj(state.anniversaries, (a, b) => (a.date_str || "").localeCompare(b.date_str || ""));
+    const allAnnivs = calSection === "calendar"
+      ? arrFromObj(state.anniversaries, (a, b) => (a.date_str || "").localeCompare(b.date_str || ""))
+      : [];
     const primaryAnniv = getPrimaryAnniv(allAnnivs);
 
     const todoMetaHtml = (t) => {
@@ -4983,7 +5003,9 @@
       </div>`;
     }).join("");
     html += dayItems.length ? dayItems.map(cardHtml).join("")
-      : (selAnnivs.length ? "" : '<div class="empty">이 날은 아직 비어 있어요.<br/>일정, 할 일, 그날의 기록을 남겨 보세요.</div>');
+      : (selAnnivs.length ? "" : (calSection === "calendar"
+          ? '<div class="empty">이 날은 아직 비어 있어요.<br/>일정이나 기념일을 남겨 보세요.</div>'
+          : '<div class="empty">이 날은 아직 비어 있어요.<br/>할 일이나 그날의 기록을 남겨 보세요.</div>'));
     const annivCardHtml = (a) => {
       const isStar = primaryAnniv && primaryAnniv.id === a.id;
       return `<div class="anniv-card">
@@ -5072,7 +5094,8 @@
       memo: "등록된 메모·기록이 없어요.",
       anniv: "등록된 기념일이 없어요.<br/>위 추가 칸에서 종류를 기념일로 골라 넣어 보세요.",
     };
-    calFolderOrder.forEach((key, idx) => {
+    const sectionFolderOrder = calFolderOrder.filter((k) => (CAL_SECTION_FOLDERS[calSection] || []).indexOf(k) !== -1);
+    sectionFolderOrder.forEach((key, idx) => {
       const def = CAL_FOLDER_DEFS.find((f) => f.key === key);
       const items = key === "anniv" ? allAnnivs : folderItems(key);
       const open = !!calFolderOpen[key];
@@ -5084,7 +5107,7 @@
             <span class="cal-folder-caret">${open ? "▾" : "▸"}</span>
           </button>
           <button type="button" class="cal-folder-move" data-folder-move="${key}" data-folder-dir="-1" aria-label="${def.label} 칸 위로 이동" ${idx === 0 ? "disabled" : ""}>▲</button>
-          <button type="button" class="cal-folder-move" data-folder-move="${key}" data-folder-dir="1" aria-label="${def.label} 칸 아래로 이동" ${idx === calFolderOrder.length - 1 ? "disabled" : ""}>▼</button>
+          <button type="button" class="cal-folder-move" data-folder-move="${key}" data-folder-dir="1" aria-label="${def.label} 칸 아래로 이동" ${idx === sectionFolderOrder.length - 1 ? "disabled" : ""}>▼</button>
         </div>`;
       if (open) {
         html += `<div class="cal-folder-body">`;
@@ -5314,7 +5337,7 @@
     const clearBtn = document.getElementById("clearDoneBtn");
     if (clearBtn) {
       clearBtn.addEventListener("click", async () => {
-        const toDel = Object.entries(state.todos).filter(([, v]) => v.done);
+        const toDel = Object.entries(state.todos).filter(([, v]) => v.done && todoKindOf(v) === "todo");
         if (editingTodoId && state.todos[editingTodoId] && state.todos[editingTodoId].done) cancelTodoEdit();
         for (const [id] of toDel) {
           delete state.todos[id];
@@ -5542,7 +5565,7 @@
           <div class="home-stat-sub">전체 미완료 ${totalUnbought}건</div>
         </button>
         <button class="home-stat-card" id="homeGoTodo" type="button">
-          <div class="home-stat-label">📅 캘린더 · 남은 할 일</div>
+          <div class="home-stat-label">✅ 할일 · 남은 할 일</div>
           <div class="home-stat-num">${todoOpen.length}건</div>
           <div class="home-stat-sub">${todoOpen.length ? escapeHtml(todoOpen[0].text) : "모두 완료했어요!"}</div>
         </button>
@@ -5574,9 +5597,9 @@
         renderHome();
       });
     });
-    document.getElementById("homeDdayBtn").addEventListener("click", () => switchTab("todos"));
+    document.getElementById("homeDdayBtn").addEventListener("click", () => switchTab("calendar"));
     document.getElementById("homeGoShop").addEventListener("click", () => switchTab("shopping"));
-    document.getElementById("homeGoTodo").addEventListener("click", () => switchTab("todos"));
+    document.getElementById("homeGoTodo").addEventListener("click", () => switchTab("tasks"));
     document.getElementById("homeGoCoupon").addEventListener("click", () => switchTab("coupons"));
     document.getElementById("homeGoChat").addEventListener("click", () => switchTab("chat"));
   }
@@ -5593,18 +5616,38 @@
   }
 
   function switchTab(tab) {
-    if (tab === "anniv") tab = "todos";
+    if (tab === "anniv" || tab === "todos") tab = "calendar";
     state.activeTab = tab;
     chatOpenedExplicitly = tab === "chat";
     if (tab !== "chat") closeEmojiPicker();
+    if (tab === "calendar" || tab === "tasks") calSection = tab;
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + tab));
+    const panelId = (tab === "calendar" || tab === "tasks") ? "panel-todos" : "panel-" + tab;
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === panelId));
     if (tab === "chat") renderChat(true);
-    if (tab === "todos") {
+    if (tab === "calendar" || tab === "tasks") {
       const dateEl = document.getElementById("todoDate");
       if (dateEl && !dateEl.value) dateEl.value = todayKstStr();
+      applyCalSectionComposer();
+      renderTodos();
     }
     refreshChatBadge(tab === "chat");
+  }
+
+  // 섹션마다 입력 종류를 제한한다: 캘린더=일정·기념일, 할일=할 일·메모·기록
+  function applyCalSectionComposer() {
+    const kindEl = document.getElementById("todoKind");
+    if (kindEl) {
+      const allowed = calSection === "calendar" ? ["event", "anniv"] : ["todo", "memo"];
+      Array.from(kindEl.options).forEach((o) => { o.hidden = allowed.indexOf(o.value) === -1; });
+      if (!editingTodoId && allowed.indexOf(kindEl.value) === -1) {
+        kindEl.value = calSection === "calendar" ? "event" : "todo";
+      }
+    }
+    const gcalWrap = document.getElementById("gcalImportWrap");
+    if (gcalWrap) gcalWrap.style.display = calSection === "calendar" ? "" : "none";
+    if (typeof paintTodoComposer === "function") paintTodoComposer();
+    if (typeof todoComposerUI === "function") todoComposerUI();
   }
 
   // 앱을 다시 열었을 때는 현상 홈 화면부터 보이게 한다 (1분 이상 백그라운드에 있다 돌아온 경우)
@@ -5636,7 +5679,7 @@
         switchTab("chat");
         syncFromCloud(true);
       } else if (d.type === "open-todos") {
-        switchTab("todos");
+        switchTab("tasks");
         syncFromCloud(false);
       } else if (d.type === "todo-push") {
         syncFromCloud(false);
@@ -6141,7 +6184,8 @@
     if (textEl) {
       textEl.textContent = editing
         ? "항목 수정 중"
-        : (todoComposerOpen ? "입력 접기" : "새 일정·할 일·메모·기념일 추가");
+        : (todoComposerOpen ? "입력 접기"
+          : calSection === "calendar" ? "새 일정·기념일 추가" : "새 할 일·메모·기록 추가");
     }
     const banner = document.getElementById("todoEditBanner");
     if (banner) banner.style.display = editing ? "flex" : "none";
@@ -6194,7 +6238,7 @@
     const endTimeEl = document.getElementById("todoEndTime");
     if (endTimeEl) endTimeEl.value = "10:00";
     const kindEl = document.getElementById("todoKind");
-    if (kindEl) kindEl.value = "todo";
+    if (kindEl) kindEl.value = calSection === "calendar" ? "event" : "todo";
     const memoEl = document.getElementById("todoMemo");
     if (memoEl) memoEl.value = "";
     todoComposerReset();
@@ -6259,6 +6303,9 @@
   function startTodoEdit(id) {
     const todo = state.todos[id];
     if (!todo) return;
+    calSection = todoKindOf(todo) === "event" ? "calendar" : "tasks";
+    state.activeTab = calSection;
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === calSection));
     editingTodoId = id;
     todoComposerOpen = true;
     const editDay = todoDayNumberOf(todo);
@@ -7438,8 +7485,8 @@
     document.getElementById("appRoot").style.display = "flex";
     const params = new URLSearchParams(location.search);
     let wanted = params.get("tab");
-    if (wanted === "anniv") wanted = "todos";
-    if (wanted && document.getElementById("panel-" + wanted)) state.activeTab = wanted;
+    if (wanted === "anniv" || wanted === "todos") wanted = "calendar";
+    if (wanted && (document.getElementById("panel-" + wanted) || wanted === "calendar" || wanted === "tasks")) state.activeTab = wanted;
     switchTab(state.activeTab);
     // 앱을 열 때는 구글 포토 재연결을 시도하지 않는다. 어떤 구글 화면도
     // 뜨지 않고 엘서방 홈이 바로 보여야 하며, 재연결은 사진·영상을
