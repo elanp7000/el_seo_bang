@@ -2551,7 +2551,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v53";
+  const APP_VERSION = "v54";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -3227,17 +3227,32 @@
       if (!same) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
     }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes });
-    const res = await fetch(NTFY_BASE + "/v1/webpush", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        endpoint: sub.endpoint,
-        auth: b64urlFromBuffer(sub.getKey("auth")),
-        p256dh: b64urlFromBuffer(sub.getKey("p256dh")),
-        topics: [topic],
-      }),
+    const payload = JSON.stringify({
+      endpoint: sub.endpoint,
+      auth: b64urlFromBuffer(sub.getKey("auth")),
+      p256dh: b64urlFromBuffer(sub.getKey("p256dh")),
+      topics: [topic],
     });
-    if (!res.ok) throw new Error("알림 등록 실패 (" + res.status + ")");
+    let lastErr = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(NTFY_BASE + "/v1/webpush", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+        });
+        if (res.ok) { lastErr = null; break; }
+        lastErr = new Error("알림 서버 응답 오류 (" + res.status + ")");
+      } catch (e) {
+        lastErr = e;
+      }
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+    if (lastErr) {
+      localStorage.setItem("esb_push_pending", "1");
+      throw new Error("알림 서버에 연결하지 못했어요. 네트워크를 확인하고 잠시 뒤 다시 켜 주세요.");
+    }
+    localStorage.removeItem("esb_push_pending");
     localStorage.setItem("esb_push_on", "1");
     localStorage.setItem("esb_push_topic", topic);
   }
@@ -7640,8 +7655,8 @@
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(() => syncFromCloud(false), 3000);
     refreshPushState();
-    if (pushEnabledFlag() && pushSupported() && Notification.permission === "granted") {
-      setTimeout(() => { registerPushSubscription().catch(() => {}); }, 1500);
+    if ((pushEnabledFlag() || localStorage.getItem("esb_push_pending") === "1") && pushSupported() && Notification.permission === "granted") {
+      setTimeout(() => { registerPushSubscription().then(() => refreshPushState()).catch(() => {}); }, 1500);
     }
   }
 
