@@ -27,7 +27,7 @@
       --sky: #0284C7;
       --sky-soft: #E0F2FE;
       --sky-border: #BAE6FD;
-      /* 종류별 색: 일정 옅은 주황, 할 일 초록, 메모·기록 보라, 기념일 노랑 */
+      /* 종류별 색: 일정 옅은 주황, 할 일 초록, 메모 보라, 기록 파랑, 기념일 노랑 */
       --kind-event: #C2410C;
       --kind-event-soft: #FFF1E6;
       --kind-event-border: #FFD4BA;
@@ -37,6 +37,9 @@
       --kind-memo: #7C3AED;
       --kind-memo-soft: #F5F3FF;
       --kind-memo-border: #DDD6FE;
+      --kind-record: #1D4ED8;
+      --kind-record-soft: #EFF6FF;
+      --kind-record-border: #BFDBFE;
       --kind-anniv: #9A6700;
       --kind-anniv-soft: #FFF1D6;
       --kind-anniv-border: #F3D38A;
@@ -78,6 +81,9 @@
         --kind-memo: #C4B5FD;
         --kind-memo-soft: rgba(167, 139, 250, 0.20);
         --kind-memo-border: rgba(167, 139, 250, 0.40);
+        --kind-record: #93C5FD;
+        --kind-record-soft: rgba(59, 130, 246, 0.20);
+        --kind-record-border: rgba(59, 130, 246, 0.40);
         --kind-anniv: #FCD34D;
         --kind-anniv-soft: rgba(245, 158, 11, 0.20);
         --kind-anniv-border: rgba(245, 158, 11, 0.40);
@@ -1075,6 +1081,7 @@
     .cal-chip.kind-event{background:var(--kind-event-soft);color:var(--kind-event)}
     .cal-chip.kind-todo{background:var(--kind-todo-soft);color:var(--kind-todo)}
     .cal-chip.kind-memo{background:var(--kind-memo-soft);color:var(--kind-memo)}
+    .cal-chip.kind-record{background:var(--kind-record-soft);color:var(--kind-record)}
     .cal-chip.done{opacity:.45;text-decoration:line-through}
     .cal-chip.kind-anniv{background:var(--kind-anniv-soft);color:var(--kind-anniv);border:1px solid var(--kind-anniv-border)}
     .cal-more{font-size:9.5px;color:var(--text-muted);font-weight:700;padding-left:3px}
@@ -1112,10 +1119,10 @@
     .check-row.done .check-text{color:var(--text-muted);text-decoration:line-through}
     .check-row .check-author{font-size:11.5px;font-weight:800;color:var(--text-muted);flex:0 0 auto}
     .mini-empty{font-size:13px;color:var(--text-muted);padding:6px 2px}
-    .record-card{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--kind-memo);border-radius:10px;padding:10px;margin-top:8px}
+    .record-card{background:var(--surface);border:1px solid var(--border);border-left:5px solid var(--kind-record);border-radius:10px;padding:10px;margin-top:8px}
     .record-head{display:flex;align-items:center;gap:8px}
     .record-title{flex:1;min-width:0;font-size:15px;font-weight:900;word-break:break-word}
-    .record-now{flex:0 0 auto;font-size:12.5px;font-weight:900;color:var(--kind-memo)}
+    .record-now{flex:0 0 auto;font-size:12.5px;font-weight:900;color:var(--kind-record)}
     .record-history{margin:8px 0 0;padding:0;list-style:none}
     .record-history li{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 2px;border-top:1px dashed var(--border)}
     .record-history .rec-date{font-weight:800}
@@ -1131,22 +1138,27 @@
     .kind-badge.kind-event{background:var(--kind-event-soft);color:var(--kind-event);border:1px solid var(--kind-event-border)}
     .kind-badge.kind-todo{background:var(--kind-todo-soft);color:var(--kind-todo);border:1px solid var(--kind-todo-border)}
     .kind-badge.kind-memo{background:var(--kind-memo-soft);color:var(--kind-memo);border:1px solid var(--kind-memo-border)}
+    .kind-badge.kind-record{background:var(--kind-record-soft);color:var(--kind-record);border:1px solid var(--kind-record-border)}
     #todoList .item-card.kind-event{border-left:5px solid var(--kind-event)}
     #todoList .item-card.kind-todo{border-left:5px solid var(--kind-todo)}
     #todoList .item-card.kind-memo{border-left:5px solid var(--kind-memo)}
+    #todoList .item-card.kind-record{border-left:5px solid var(--kind-record)}
     #todoList .item-card.kind-todo .check-btn{border-color:var(--kind-todo-border)}
     #todoList .item-card.kind-todo.completed .check-btn{background:var(--kind-todo);border-color:var(--kind-todo);color:#FFFFFF}
     .author-name{font-weight:800;color:var(--text-muted)}
     .cal-folder.kind-todo{border-left:5px solid var(--kind-todo)}
     .cal-folder.kind-memo{border-left:5px solid var(--kind-memo)}
+    .cal-folder.kind-record{border-left:5px solid var(--kind-record)}
     .cal-folder.kind-anniv{border-left:5px solid var(--kind-anniv-border)}
     .cal-folder.kind-todo .cal-folder-toggle{color:var(--kind-todo)}
     .cal-folder.kind-memo .cal-folder-toggle{color:var(--kind-memo)}
+    .cal-folder.kind-record .cal-folder-toggle{color:var(--kind-record)}
     .cal-folder.kind-anniv .cal-folder-toggle{color:var(--kind-anniv)}
     .cal-folder.kind-todo .cal-folder-count{background:var(--kind-todo-soft);color:var(--kind-todo)}
     .cal-folder.kind-memo .cal-folder-count{background:var(--kind-memo-soft);color:var(--kind-memo)}
+    .cal-folder.kind-record .cal-folder-count{background:var(--kind-record-soft);color:var(--kind-record)}
     .cal-folder.kind-anniv .cal-folder-count{background:var(--kind-anniv-soft);color:var(--kind-anniv)}
-    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--kind-event)}.cal-dot.kind-event{background:var(--kind-event)}.cal-dot.kind-todo{background:var(--kind-todo)}.cal-dot.kind-memo{background:var(--kind-memo)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.done{opacity:.35}}
+    @media(max-width:420px){.cal-day{min-height:50px}.cal-chip{display:none}.cal-dots{display:flex;gap:3px;padding-left:4px}.cal-dot{width:6px;height:6px;border-radius:50%;background:var(--kind-event)}.cal-dot.kind-event{background:var(--kind-event)}.cal-dot.kind-todo{background:var(--kind-todo)}.cal-dot.kind-memo{background:var(--kind-memo)}.cal-dot.kind-record{background:var(--kind-record)}.cal-dot.kind-anniv{background:#E8A317}.cal-dot.done{opacity:.35}}
     @media(min-width:421px){.cal-dots{display:none}}
 
     .del-btn {
@@ -2379,7 +2391,8 @@
               <select id="todoKind" class="text-input">
                 <option value="event">🗓️ 일정</option>
                 <option value="todo" selected>✅ 할 일</option>
-                <option value="memo">📝 메모·기록</option>
+                <option value="memo">📝 메모</option>
+                <option value="record">🗂️ 기록</option>
                 <option value="anniv">📅 기념일</option>
               </select>
             </label>
@@ -2401,7 +2414,7 @@
               <textarea id="todoMemo" class="text-input" rows="2" maxlength="1000" placeholder="그날 있었던 일이나 남길 기록을 적어 두세요"></textarea>
             </label>
           </div>
-          <div class="todo-when-row">
+          <div class="todo-when-row" id="todoDateRow">
             <label class="todo-field">
               <span class="todo-field-label" id="todoDateLabel">📅 시작 날짜</span>
               <input id="todoDate" class="text-input" type="date" />
@@ -2537,7 +2550,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v49";
+  const APP_VERSION = "v50";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -4587,7 +4600,7 @@
   /* 섹션 분리: 캘린더(일정·기념일)와 할일(할 일·기록·메모)이 같은 달력 모양을 나눠 쓴다 */
   let calSection = "calendar"; // "calendar" | "tasks"
   const CAL_SECTION_KINDS = { calendar: ["event"], tasks: ["todo", "memo"] };
-  const CAL_SECTION_FOLDERS = { calendar: ["anniv"], tasks: ["todo", "memo"] };
+  const CAL_SECTION_FOLDERS = { calendar: ["anniv"], tasks: ["todo", "memo", "record"] };
   function calSectionItems(all) {
     const kinds = CAL_SECTION_KINDS[calSection] || [];
     return all.filter((t) => kinds.indexOf(todoKindOf(t)) !== -1);
@@ -4688,7 +4701,7 @@
   }
   function todoKindLabel(t) {
     const k = todoKindOf(t);
-    return k === "event" ? "🗓️ 일정" : k === "memo" ? "📝 메모·기록" : "✅ 할 일";
+    return k === "event" ? "🗓️ 일정" : k === "memo" ? "📝 메모" : "✅ 할 일";
   }
   // 이 항목이 해당 날짜에 나타나는가 (반복 포함)
   function todoOccursOn(t, day) {
@@ -4751,7 +4764,8 @@
      예전에 저장된 폴더 순서에 "event"가 있어도 calNormalizeFolderOrder가 걸러 낸다. */
   const CAL_FOLDER_DEFS = [
     { key: "todo", label: "✅ 할 일" },
-    { key: "memo", label: "📝 메모·기록" },
+    { key: "memo", label: "📝 메모" },
+    { key: "record", label: "🗂️ 기록" },
     { key: "anniv", label: "📅 기념일" },
   ];
   const CAL_FOLDER_KEYS = CAL_FOLDER_DEFS.map((f) => f.key);
@@ -4773,7 +4787,7 @@
   }
   function calLoadFolderState() {
     let order = CAL_FOLDER_KEYS.slice();
-    let open = { todo: false, memo: false, anniv: false };
+    let open = { todo: false, memo: false, record: false, anniv: false };
     try {
       order = calNormalizeFolderOrder(JSON.parse(localStorage.getItem("esb_cal_folder_order") || "null"));
       const savedOpen = JSON.parse(localStorage.getItem("esb_cal_folder_open") || "null");
@@ -4833,7 +4847,7 @@
       let effDay = baseDay;
       let upcoming = false;
       if (kind === "memo") {
-        // 메모·기록은 올해 것이 바로 보이도록 올해 폴더를 펼친 상태로 둔다.
+        // 메모는 올해 것이 바로 보이도록 올해 폴더를 펼친 상태로 둔다.
         const y = dayInfo(baseDay).y;
         if (y >= todayYear) put("up-" + y, y + "년", y, true, true, t);
         else put("past-" + y, y + "년", y, false, false, t);
@@ -4879,6 +4893,17 @@
     const today = kstDayOf(Date.now());
     if (calSelectedDay === null) calSelectedDay = today;
     if (!calCursor) { const ti = dayInfo(calSelectedDay); calCursor = { y: ti.y, m: ti.m }; }
+    // 기록 항목의 날짜도 할일 섹션 달력에 파란 칩으로 보인다.
+    const recordEntriesOnDay = (day) => {
+      if (calSection !== "tasks") return [];
+      const out = [];
+      arrFromObj(state.records).forEach((r) => {
+        arrFromObj(r && r.entries).forEach((e) => {
+          if (dayNumberOf(e.date) === day) out.push({ title: r.title || "", date: e.date, author: e.author || r.author || "" });
+        });
+      });
+      return out.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+    };
 
     /* --- 월 달력 --- */
     const firstDay = Math.floor(Date.UTC(calCursor.y, calCursor.m - 1, 1) / 86400000);
@@ -4889,9 +4914,11 @@
       const info = dayInfo(day);
       const items = todosOnDay(all, day);
       const dayAnnivs = calSection === "calendar" ? annivsOnDay(day) : [];
-      const totalCount = items.length + dayAnnivs.length;
+      const dayRecords = recordEntriesOnDay(day);
+      const totalCount = items.length + dayAnnivs.length + dayRecords.length;
       const chipItems = dayAnnivs.map((a) => ({ text: (a._isPrimary ? "⭐ " : "📅 ") + (a.title || ""), kind: "anniv", done: false }))
-        .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done })));
+        .concat(items.map((t) => ({ text: t.text || "", kind: todoKindOf(t), done: !!t.done })))
+        .concat(dayRecords.map((r) => ({ text: r.title, kind: "record", done: false })));
       const chips = chipItems.slice(0, 2).map((t) =>
         `<span class="cal-chip kind-${t.kind} ${t.done ? "done" : ""}">${escapeHtml(t.text)}</span>`).join("");
       const dots = chipItems.slice(0, 4).map((t) =>
@@ -5002,8 +5029,24 @@
         <span class="anniv-dday">${calcDday(a.date_str)}</span>
       </div>`;
     }).join("");
+    const selRecords = recordEntriesOnDay(calSelectedDay);
+    html += selRecords.map((r) => {
+      const elapsed = today - calSelectedDay;
+      const nowLabel = elapsed === 0 ? "오늘 기록" : elapsed > 0 ? elapsed + "일 지남" : (-elapsed) + "일 뒤";
+      return `<div class="item-card kind-record">
+          <span class="check-btn" aria-hidden="true">🗂️</span>
+          <div class="item-body">
+            <div class="item-title">${escapeHtml(r.title)}</div>
+            <div class="item-meta item-meta-wrap">
+              <span class="tag kind-badge kind-record">🗂️ 기록</span>
+              <span class="tag due-badge">${nowLabel}</span>
+              <span class="author-name">${escapeHtml(r.author || "")}</span>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
     html += dayItems.length ? dayItems.map(cardHtml).join("")
-      : (selAnnivs.length ? "" : (calSection === "calendar"
+      : (selAnnivs.length || selRecords.length ? "" : (calSection === "calendar"
           ? '<div class="empty">이 날은 아직 비어 있어요.<br/>일정이나 기념일을 남겨 보세요.</div>'
           : '<div class="empty">이 날은 아직 비어 있어요.<br/>할 일이나 그날의 기록을 남겨 보세요.</div>'));
     const annivCardHtml = (a) => {
@@ -5059,7 +5102,7 @@
       return i.y + "년 " + i.m + "월 " + i.d + "일";
     };
     const recordsHtml = () => `<div class="mini-block">
-        <div class="mini-block-title">경과 기록 · 날짜가 쌓이는 기록</div>
+        <div class="mini-block-title">기록</div>
         <div class="mini-add-row">
           <input class="text-input" type="text" maxlength="80" placeholder="항목 입력 (예: 샴푸, 분리수거)" data-keep="recordTitleInput" id="recordTitleInput" />
           <input class="text-input" type="date" value="${todayKstStr()}" data-keep="recordFirstDate" id="recordFirstDate" aria-label="첫 기록 날짜" />
@@ -5091,19 +5134,21 @@
       </div>`;
     const folderEmptyText = {
       todo: "등록된 할 일이 없어요.",
-      memo: "등록된 메모·기록이 없어요.",
+      memo: "등록된 메모가 없어요.",
+      record: "등록된 기록이 없어요.",
       anniv: "등록된 기념일이 없어요.<br/>위 추가 칸에서 종류를 기념일로 골라 넣어 보세요.",
     };
     const sectionFolderOrder = calFolderOrder.filter((k) => (CAL_SECTION_FOLDERS[calSection] || []).indexOf(k) !== -1);
     sectionFolderOrder.forEach((key, idx) => {
       const def = CAL_FOLDER_DEFS.find((f) => f.key === key);
-      const items = key === "anniv" ? allAnnivs : folderItems(key);
+      const items = key === "anniv" ? allAnnivs : key === "record" ? recordItems : folderItems(key);
+      const folderCount = key === "todo" ? checklistItems.length + items.length : items.length;
       const open = !!calFolderOpen[key];
       html += `<div class="cal-folder kind-${key}">
         <div class="cal-folder-head">
           <button type="button" class="cal-folder-toggle" data-folder-toggle="${key}" aria-expanded="${open ? "true" : "false"}">
             <span>${def.label}</span>
-            <span class="cal-folder-count">${items.length}건</span>
+            <span class="cal-folder-count">${folderCount}건</span>
             <span class="cal-folder-caret">${open ? "▾" : "▸"}</span>
           </button>
           <button type="button" class="cal-folder-move" data-folder-move="${key}" data-folder-dir="-1" aria-label="${def.label} 칸 위로 이동" ${idx === 0 ? "disabled" : ""}>▲</button>
@@ -5115,8 +5160,10 @@
           html += `<div class="cal-folder-clear"><button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button></div>`;
         }
         if (key === "todo") html += checklistHtml();
-        if (key === "memo") html += recordsHtml();
-        if (!items.length) {
+        if (key === "record") html += recordsHtml();
+        if (key === "record") {
+          // 기록 폴더는 경과 기록 카드만 보여 준다 (위 recordsHtml).
+        } else if (!items.length) {
           html += `<div class="empty">${folderEmptyText[key]}</div>`;
         } else if (key === "anniv") {
           html += items.map(annivCardHtml).join("");
@@ -5638,7 +5685,7 @@
   function applyCalSectionComposer() {
     const kindEl = document.getElementById("todoKind");
     if (kindEl) {
-      const allowed = calSection === "calendar" ? ["event", "anniv"] : ["todo", "memo"];
+      const allowed = calSection === "calendar" ? ["event", "anniv"] : ["todo", "memo", "record"];
       Array.from(kindEl.options).forEach((o) => { o.hidden = allowed.indexOf(o.value) === -1; });
       if (!editingTodoId && allowed.indexOf(kindEl.value) === -1) {
         kindEl.value = calSection === "calendar" ? "event" : "todo";
@@ -6108,32 +6155,43 @@
     if (!dateEl.value) dateEl.value = todayKstStr();
 
     const kindEl = document.getElementById("todoKind");
-    const isAnniv = !!kindEl && kindEl.value === "anniv";
+    const kindValue = kindEl ? kindEl.value : "todo";
+    const isAnniv = kindValue === "anniv";
+    // 할 일(새로 추가할 때)은 날짜 없는 체크 목록, 기록은 제목과 날짜만 받는다.
+    const isChecklist = kindValue === "todo" && !editingTodoId;
+    const isRecord = kindValue === "record";
+    const simpleKind = isChecklist || isRecord;
     const annivRow = document.getElementById("todoAnnivRow");
     if (annivRow) annivRow.style.display = isAnniv ? "flex" : "none";
+    const memoRow = document.getElementById("todoMemoRow");
+    if (memoRow) memoRow.style.display = simpleKind ? "none" : "flex";
+    const dateRow = document.getElementById("todoDateRow");
+    if (dateRow) dateRow.style.display = isChecklist ? "none" : "flex";
     const repeatRow = document.getElementById("todoRepeatRow");
-    if (repeatRow) repeatRow.style.display = isAnniv ? "none" : "flex";
-    remindCard.style.display = isAnniv ? "none" : "";
+    if (repeatRow) repeatRow.style.display = (isAnniv || simpleKind) ? "none" : "flex";
+    remindCard.style.display = (isAnniv || simpleKind) ? "none" : "";
     const dateLabel = document.getElementById("todoDateLabel");
-    if (dateLabel) dateLabel.textContent = isAnniv ? "📅 기념일 날짜 (원래 날짜)" : "📅 시작 날짜";
+    if (dateLabel) dateLabel.textContent = isAnniv ? "📅 기념일 날짜 (원래 날짜)"
+      : isRecord ? "📅 기록 날짜"
+      : kindValue === "memo" ? "📅 날짜" : "📅 시작 날짜";
     const endRow = document.getElementById("todoEndRow");
-    if (endRow) endRow.style.display = isAnniv ? "none" : "flex";
+    if (endRow) endRow.style.display = (isAnniv || simpleKind) ? "none" : "flex";
     const endDateEl = document.getElementById("todoEndDate");
     if (endDateEl && !endDateEl.value) endDateEl.value = dateEl.value || todayKstStr();
 
     const allDay = !!(allDayEl && allDayEl.checked);
     const timeField = document.getElementById("todoTimeField");
-    if (timeField) timeField.style.display = (allDay || isAnniv) ? "none" : "";
+    if (timeField) timeField.style.display = (allDay || isAnniv || simpleKind) ? "none" : "";
     const endTimeField = document.getElementById("todoEndTimeField");
-    if (endTimeField) endTimeField.style.display = (allDay || isAnniv) ? "none" : "";
+    if (endTimeField) endTimeField.style.display = (allDay || isAnniv || simpleKind) ? "none" : "";
     const allDayLabel = document.getElementById("todoAllDayLabel");
     if (allDayLabel) {
-      allDayLabel.style.display = isAnniv ? "none" : "";
+      allDayLabel.style.display = (isAnniv || simpleKind) ? "none" : "";
       allDayLabel.classList.toggle("on", allDay);
     }
 
     const repeat = repeatEl.value;
-    wdRow.style.display = (!isAnniv && repeat === "weekly") ? "flex" : "none";
+    wdRow.style.display = (!isAnniv && !simpleKind && repeat === "weekly") ? "flex" : "none";
 
     const on = !!(remindOn && remindOn.checked);
     remindCard.classList.toggle("off", !on);
@@ -6199,12 +6257,18 @@
     const input = document.getElementById("todoInput");
     const kindEl = document.getElementById("todoKind");
     const isAnniv = !!kindEl && kindEl.value === "anniv";
+    const kindValue2 = kindEl ? kindEl.value : "todo";
     if (input) input.placeholder = editing ? "제목"
       : isAnniv ? "기념일 이름 (예: 결혼기념일, 엘엔프 생일)"
-      : "제목 입력 (예: 분리수거, 병원, 오늘 있었던 일)";
+      : kindValue2 === "todo" ? "할 일 입력 (예: 우산 수리 맡기기)"
+      : kindValue2 === "memo" ? "메모 제목 입력 (예: 오늘 있었던 일)"
+      : kindValue2 === "record" ? "기록 항목 입력 (예: 샴푸, 분리수거)"
+      : "제목 입력 (예: 병원, 회의)";
     if (kindEl) {
       const annivOpt = kindEl.querySelector('option[value="anniv"]');
       if (annivOpt) annivOpt.disabled = editing;
+      const recordOpt = kindEl.querySelector('option[value="record"]');
+      if (recordOpt) recordOpt.disabled = editing;
     }
   }
 
@@ -6308,6 +6372,7 @@
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === calSection));
     editingTodoId = id;
     todoComposerOpen = true;
+    applyCalSectionComposer();
     const editDay = todoDayNumberOf(todo);
     if (editDay !== null) { calSelectedDay = editDay; const ci = dayInfo(editDay); calCursor = { y: ci.y, m: ci.m }; }
     fillTodoForm(todo);
@@ -6353,6 +6418,59 @@
       return;
     }
     const kindValue = (document.getElementById("todoKind") || {}).value || "todo";
+    if (kindValue === "todo" && !isEdit) {
+      // 할 일은 날짜 없는 체크 목록으로 저장한다.
+      const checkId = genId();
+      const checkItem = { text, done: false, author: state.me, created_at: nowIso() };
+      state.checklist[checkId] = checkItem;
+      input.value = "";
+      todoComposerOpen = false;
+      todoFormResetAll();
+      paintTodoComposer();
+      calFolderOpen.todo = true;
+      calSaveFolderState();
+      renderAll();
+      try {
+        await dbRequest("/checklist/" + checkId, "PUT", checkItem);
+      } catch (e) {
+        appAlert("할 일을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
+      }
+      return;
+    }
+    if (kindValue === "record" && !isEdit) {
+      // 기록은 경과 기록 항목으로 저장한다. 같은 이름이 있으면 그 항목에 날짜를 쌓는다.
+      const existing = arrFromObj(state.records).find((r) => (r.title || "").trim() === text);
+      const entryId = genId();
+      const entry = { date: dueDate, author: state.me, created_at: nowIso() };
+      let recordId;
+      let request;
+      if (existing) {
+        recordId = existing.id;
+        if (!state.records[recordId].entries) state.records[recordId].entries = {};
+        state.records[recordId].entries[entryId] = entry;
+        request = dbRequest("/records/" + recordId + "/entries/" + entryId, "PUT", entry);
+      } else {
+        recordId = genId();
+        const recordItem = { title: text, author: state.me, created_at: nowIso(), entries: { [entryId]: entry } };
+        state.records[recordId] = recordItem;
+        request = dbRequest("/records/" + recordId, "PUT", recordItem);
+      }
+      input.value = "";
+      todoComposerOpen = false;
+      todoFormResetAll();
+      paintTodoComposer();
+      calSelectedDay = dayNumberOf(dueDate);
+      if (calSelectedDay !== null) { const ci = dayInfo(calSelectedDay); calCursor = { y: ci.y, m: ci.m }; }
+      calFolderOpen.record = true;
+      calSaveFolderState();
+      renderAll();
+      try {
+        await request;
+      } catch (e) {
+        appAlert("기록을 저장하지 못했어요. 인터넷 연결을 확인해 주세요.");
+      }
+      return;
+    }
     if (kindValue === "anniv") {
       if (isEdit) { await appAlert("기념일은 새로 추가해 주세요."); return; }
       const authorEl = document.getElementById("todoAnnivAuthor");
