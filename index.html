@@ -2369,6 +2369,7 @@
     <section id="panel-todos" class="panel">
       <div class="scroll-area">
         <div id="calendarView"></div>
+        <div id="todoDay"></div>
         <button id="todoComposerToggle" class="todo-composer-toggle" type="button" aria-expanded="false" aria-controls="todoComposerCard">
           <span class="tct-left">
             <span id="todoComposerToggleIcon" class="tct-icon">＋</span>
@@ -2550,7 +2551,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v52";
+  const APP_VERSION = "v53";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -3472,7 +3473,14 @@
         html += closed.map(couponCardHtml).join("");
       }
     }
-    list.innerHTML = html;
+    const splitAt = html.indexOf("<!--FOLDERS-->");
+    const dayEl = document.getElementById("todoDay");
+    if (dayEl && splitAt !== -1) {
+      dayEl.innerHTML = html.slice(0, splitAt);
+      list.innerHTML = html.slice(splitAt + 14);
+    } else {
+      list.innerHTML = html;
+    }
 
     list.querySelectorAll("[data-coupon-use]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -4525,7 +4533,14 @@
       `;
     });
 
-    list.innerHTML = html;
+    const splitAt = html.indexOf("<!--FOLDERS-->");
+    const dayEl = document.getElementById("todoDay");
+    if (dayEl && splitAt !== -1) {
+      dayEl.innerHTML = html.slice(0, splitAt);
+      list.innerHTML = html.slice(splitAt + 14);
+    } else {
+      list.innerHTML = html;
+    }
 
     list.querySelectorAll("[data-folder-toggle]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -5134,6 +5149,7 @@
       record: "등록된 기록이 없어요.",
       anniv: "등록된 기념일이 없어요.<br/>위 추가 칸에서 종류를 기념일로 골라 넣어 보세요.",
     };
+    html += "<!--FOLDERS-->";
     const sectionFolderOrder = calFolderOrder.filter((k) => (CAL_SECTION_FOLDERS[calSection] || []).indexOf(k) !== -1);
     sectionFolderOrder.forEach((key, idx) => {
       const def = CAL_FOLDER_DEFS.find((f) => f.key === key);
@@ -5186,44 +5202,51 @@
     });
     const keptInputs = {};
     let keptFocus = null;
-    list.querySelectorAll("[data-keep]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-keep]").forEach((el) => {
       keptInputs[el.getAttribute("data-keep")] = el.value;
       if (document.activeElement === el) keptFocus = el.getAttribute("data-keep");
     });
-    list.innerHTML = html;
-    list.querySelectorAll("[data-keep]").forEach((el) => {
+    const splitAt = html.indexOf("<!--FOLDERS-->");
+    const dayEl = document.getElementById("todoDay");
+    if (dayEl && splitAt !== -1) {
+      dayEl.innerHTML = html.slice(0, splitAt);
+      list.innerHTML = html.slice(splitAt + 14);
+    } else {
+      list.innerHTML = html;
+    }
+    document.getElementById("panel-todos").querySelectorAll("[data-keep]").forEach((el) => {
       const k = el.getAttribute("data-keep");
       if (Object.prototype.hasOwnProperty.call(keptInputs, k)) el.value = keptInputs[k];
       if (keptFocus === k && el.focus) { try { el.focus({ preventScroll: true }); } catch (e) {} }
     });
 
-    list.querySelectorAll("[data-folder-toggle]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-folder-toggle]").forEach((el) => {
       el.addEventListener("click", () => {
         calToggleFolder(el.getAttribute("data-folder-toggle"));
         renderTodos();
       });
     });
-    list.querySelectorAll("[data-record-toggle]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-record-toggle]").forEach((el) => {
       el.addEventListener("click", () => {
         const rid = el.getAttribute("data-record-toggle");
         recordOpen[rid] = !recordOpen[rid];
         renderTodos();
       });
     });
-    list.querySelectorAll("[data-folder-move]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-folder-move]").forEach((el) => {
       el.addEventListener("click", () => {
         calMoveFolder(el.getAttribute("data-folder-move"), Number(el.getAttribute("data-folder-dir")));
         renderTodos();
       });
     });
-    list.querySelectorAll("[data-subfolder-toggle]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-subfolder-toggle]").forEach((el) => {
       el.addEventListener("click", () => {
         const parts = String(el.getAttribute("data-subfolder-toggle") || "").split("|");
         calToggleSubfolder(parts[0], parts[1], el.getAttribute("data-subfolder-default") === "1");
         renderTodos();
       });
     });
-    list.querySelectorAll("[data-anniv-star]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-anniv-star]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const starId = btn.getAttribute("data-anniv-star");
         const patches = {};
@@ -5236,7 +5259,7 @@
         await dbRequest("/anniversaries", "PATCH", patches);
       });
     });
-    list.querySelectorAll("[data-anniv-del]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-anniv-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-anniv-del");
         const target = state.anniversaries[id];
@@ -5265,7 +5288,7 @@
     if (checklistAddBtn) checklistAddBtn.addEventListener("click", addChecklistItem);
     const checklistInput = document.getElementById("checklistInput");
     if (checklistInput) checklistInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addChecklistItem(); });
-    list.querySelectorAll("[data-check-toggle]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-check-toggle]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-check-toggle");
         const item = state.checklist[id];
@@ -5276,7 +5299,7 @@
         await dbRequest("/checklist/" + id, "PUT", item);
       });
     });
-    list.querySelectorAll("[data-check-del]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-check-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-check-del");
         const item = state.checklist[id];
@@ -5307,7 +5330,7 @@
     if (recordAddBtn) recordAddBtn.addEventListener("click", addRecordItem);
     const recordTitleInput = document.getElementById("recordTitleInput");
     if (recordTitleInput) recordTitleInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addRecordItem(); });
-    list.querySelectorAll("[data-record-entry-add]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-record-entry-add]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-record-entry-add");
         const item = state.records[id];
@@ -5322,7 +5345,7 @@
         await dbRequest("/records/" + id + "/entries/" + entryId, "PUT", entry);
       });
     });
-    list.querySelectorAll("[data-record-entry-del]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-record-entry-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const parts = String(btn.getAttribute("data-record-entry-del") || "").split("|");
         const item = state.records[parts[0]];
@@ -5333,7 +5356,7 @@
         await dbRequest("/records/" + parts[0] + "/entries/" + parts[1], "DELETE");
       });
     });
-    list.querySelectorAll("[data-record-del]").forEach((btn) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-record-del]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-record-del");
         const item = state.records[id];
@@ -5357,7 +5380,7 @@
       if (input && input.focus) { try { input.focus({ preventScroll: true }); } catch (e) {} }
     });
 
-    list.querySelectorAll("[data-todo-toggle]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-todo-toggle]").forEach((el) => {
       el.addEventListener("click", async () => {
         const id = el.getAttribute("data-todo-toggle");
         if (!state.todos[id]) return;
@@ -5366,13 +5389,13 @@
         await dbRequest("/todos/" + id + "/done", "PUT", state.todos[id].done);
       });
     });
-    list.querySelectorAll("[data-todo-edit]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-todo-edit]").forEach((el) => {
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         startTodoEdit(el.getAttribute("data-todo-edit"));
       });
     });
-    list.querySelectorAll("[data-todo-del]").forEach((el) => {
+    document.getElementById("panel-todos").querySelectorAll("[data-todo-del]").forEach((el) => {
       el.addEventListener("click", async () => {
         const id = el.getAttribute("data-todo-del");
         const todo = state.todos[id];
