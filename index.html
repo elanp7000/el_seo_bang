@@ -2551,7 +2551,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v54";
+  const APP_VERSION = "v55";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -3238,7 +3238,7 @@
       try {
         const res = await fetch(NTFY_BASE + "/v1/webpush", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: payload,
         });
         if (res.ok) { lastErr = null; break; }
@@ -3265,7 +3265,7 @@
         try {
           await fetch(NTFY_BASE + "/v1/webpush", {
             method: "DELETE",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
             body: JSON.stringify({ endpoint: sub.endpoint, auth: b64urlFromBuffer(sub.getKey("auth")) }),
           });
         } catch (e) {}
@@ -3315,7 +3315,7 @@
         const click = APP_URL + "?tab=chat&n=" + n;
         await fetch(NTFY_BASE + "/", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: JSON.stringify({
             topic: topic,
             title: "엘서방",
@@ -6059,7 +6059,7 @@
       if (!topic) continue;
       const res = await fetch(NTFY_BASE + "/", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: JSON.stringify({ topic, ...payload }),
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
