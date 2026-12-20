@@ -2550,7 +2550,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v50";
+  const APP_VERSION = "v51";
 
   // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
@@ -5013,7 +5013,6 @@
 
     let html = `<div class="cal-day-head">
         <div class="cal-day-title">${selLabel}</div>
-        <button type="button" class="cal-add-day" id="calAddDayBtn">＋ 이 날에 추가</button>
       </div>`;
     html += selAnnivs.map((a) => {
       const origYear = Number(String(a.date_str || "").slice(0, 4));
@@ -5074,10 +5073,6 @@
     });
     const checklistHtml = () => `<div class="mini-block">
         <div class="mini-block-title">할 일</div>
-        <div class="mini-add-row">
-          <input class="text-input" type="text" maxlength="120" placeholder="할 일 입력 (예: 우산 수리 맡기기)" data-keep="checklistInput" id="checklistInput" />
-          <button class="mini-add-btn" type="button" id="checklistAddBtn">추가</button>
-        </div>
         ${checklistItems.length ? checklistItems.map((c) => `<div class="check-row ${c.done ? "done" : ""}">
           <button class="check-btn" type="button" data-check-toggle="${c.id}" title="완료 표시">✓</button>
           <span class="check-text">${escapeHtml(c.text || "")}</span>
