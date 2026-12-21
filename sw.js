@@ -1,4 +1,4 @@
-const CACHE_NAME = "el-seobang-v56";
+const CACHE_NAME = "el-seobang-v57";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -118,6 +118,25 @@ self.addEventListener("push", (event) => {
     const isChat = !!msg && (!msg.event || msg.event === "message");
     if (!isChat) return;
 
+    // 🔔 알림 설정 확인용 테스트 알림: 배지·안 읽음 수는 건드리지 않고 알림만 띄운다.
+    if (msg.test) {
+      try {
+        let testTarget = "./?tab=chat";
+        if (msg.click) {
+          try { testTarget = new URL(msg.click, self.location.origin).toString(); } catch (e) {}
+        }
+        await self.registration.showNotification(msg.title || "🔔 엘서방 알림", {
+          body: msg.message || "새 톡이 오면 이렇게 알려 드려요.",
+          icon: "./icon-192.png",
+          badge: "./icon-192.png",
+          tag: "esb-test",
+          renotify: true,
+          data: { url: testTarget },
+        });
+      } catch (e) {}
+      return;
+    }
+
     // ✅ 할 일 알림이면 보낸 제목·내용 그대로 띄우고, 톡 배지(안 읽은 수)는 건드리지 않는다.
     const isTodo = !!msg && ((msg.click && String(msg.click).indexOf("tab=todos") !== -1)
       || (msg.title && String(msg.title).indexOf("할 일") !== -1));
@@ -137,6 +156,7 @@ self.addEventListener("push", (event) => {
           badge: "./icon-192.png",
           tag: TODO_NOTIFICATION_TAG,
           renotify: true,
+          vibrate: [200, 100, 200],
           data: { url: todoTarget, tab: "todos" },
         });
       } catch (e) {}
@@ -169,6 +189,7 @@ self.addEventListener("push", (event) => {
         tag: NOTIFICATION_TAG,
         renotify: !chatVisible,
         silent: chatVisible,
+        vibrate: chatVisible ? undefined : [200, 100, 200],
         data: { url: target },
       });
     } catch (e) {}
@@ -189,18 +210,23 @@ self.addEventListener("notificationclick", (event) => {
   const data = event.notification.data || {};
   const target = data.url || "./?tab=chat";
   const isTodo = data.tab === "todos" || String(target).indexOf("tab=todos") !== -1;
+  const msgType = isTodo ? "open-todos" : "open-chat";
   event.waitUntil((async () => {
+    let wins = [];
     try {
-      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const c of wins) {
-        if ("focus" in c) {
-          await c.focus();
-          c.postMessage({ type: isTodo ? "open-todos" : "open-chat" });
-          return;
-        }
-      }
-    } catch (e) {}
-    if (self.clients.openWindow) await self.clients.openWindow(target);
+      wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    } catch (e) {
+      wins = [];
+    }
+    for (const c of wins) {
+      // 탭 이동 메시지를 먼저 보내고 창을 앞으로 가져온다.
+      try { c.postMessage({ type: msgType }); } catch (e) {}
+      try { if ("focus" in c) await c.focus(); } catch (e) {}
+      return;
+    }
+    if (self.clients.openWindow) {
+      try { await self.clients.openWindow(target); } catch (e) {}
+    }
   })());
 });
 

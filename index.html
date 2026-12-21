@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="엘서방" />
   <title>엘서방</title>
-  <link rel="manifest" href="manifest.json?v=27" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=27" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=27" />
+  <link rel="manifest" href="manifest.json?v=57" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=57" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=57" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
@@ -464,6 +464,15 @@
       font-family: inherit;
     }
     .sheet-item:active { opacity: 0.7; }
+    .sheet-item:disabled { opacity: 0.6; cursor: default; }
+    .sheet-item-sub {
+      display: block;
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
     .sheet-item-row {
       display: flex;
       align-items: center;
@@ -490,6 +499,38 @@
       padding: 12px;
       cursor: pointer;
       font-family: inherit;
+    }
+
+    /* 💌 앱을 보는 중 새 톡이 오면 위에 살짝 띄우는 알림 */
+    .chat-toast {
+      position: fixed;
+      top: calc(92px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translate(-50%, -160%);
+      max-width: min(520px, calc(100vw - 24px));
+      background: #26201D;
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      cursor: pointer;
+    }
+    .chat-toast.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .chat-toast { transition: none; }
     }
 
     .logout-btn {
@@ -2252,6 +2293,7 @@
             <span>🔔 새 톡 알림</span>
             <span id="mePushState" class="sheet-item-state">확인 중</span>
           </span>
+          <span id="mePushHint" class="sheet-item-sub"></span>
         </button>
         <button id="meInviteLinkBtn" class="sheet-item" type="button">🔗 초대 링크 복사</button>
         <button id="meInviteBtn" class="sheet-item" type="button">🔑 초대 코드 복사 (0714)</button>
@@ -2546,17 +2588,21 @@
   </main>
 </div>
 
+<div id="chatToast" class="chat-toast" role="status" aria-live="polite"></div>
+
 <script>
   const FIREBASE_API_KEY = "AIzaSyCLiNDzoW8OdjqtH80e00EWtSUK4rCYb7Q";
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v56";
+  const APP_VERSION = "v57";
 
-  // 🔔 톡 알림(Web Push). ntfy.sh 공개 중계를 거쳐 브라우저 푸시로 도착한다.
+  // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
+  // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
+  // 같은 ntfy이면서 웹푸시가 켜져 있는 push.tchncs.de(독일 커뮤니티 서버)로 옮겼다.
   // 알림에는 대화 내용을 담지 않고 "새 톡이 왔어요"만 보낸다.
-  const NTFY_BASE = "https://ntfy.sh";
-  const NTFY_WEB_PUSH_KEY = "BEMjM0sNxh41x0a6Lz3YaqkJ7AUhZefxsOQgw-at69i0fM1CybVBcj7-QQXf4N_tPCgFnOXdRbQ5jrSrr9Yg9Lc";
+  const NTFY_BASE = "https://push.tchncs.de";
+  const NTFY_WEB_PUSH_KEY = "BG57lQK1b9njY1daU5HgIZ3l9VoMIeVw0nfQi1lrqcq0hjTbAUBtpm-2_bUHPnlZjrAuHbQrZ2y9cvuT2AleM7U";
   const APP_URL = "https://elanp7000.github.io/el_seo_bang/";
   const PERSON_KEY = { "엘엔프": "elanp", "서책방": "seochack", "뮤즈": "muse" };
   const PERSON_ICON = { "엘엔프": "👩", "서책방": "👨", "뮤즈": "🧡" };
@@ -2892,6 +2938,7 @@
     closeMeSheet();
     localStorage.removeItem("esb_auth");
     authSession = null;
+    announcedMsgIds = null;
     document.getElementById("appRoot").style.display = "none";
     document.getElementById("authScreen").style.display = "flex";
   });
@@ -3197,71 +3244,243 @@
     }
   }
 
+  /* ===== 💌 앱을 보는 중 새 톡 알림(토스트·소리·진동) ===== */
+  let chatToastTimer = null;
+  let chatAudioCtx = null;
+  let announcedMsgIds = null;
+
+  function showChatToast(msg) {
+    const t = document.getElementById("chatToast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    if (chatToastTimer) clearTimeout(chatToastTimer);
+    chatToastTimer = setTimeout(() => t.classList.remove("show"), 4500);
+  }
+
+  document.getElementById("chatToast").addEventListener("click", () => {
+    const t = document.getElementById("chatToast");
+    if (t) t.classList.remove("show");
+    switchTab("chat");
+  });
+
+  function playChatChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chatAudioCtx) chatAudioCtx = new AC();
+      if (chatAudioCtx.state === "suspended") chatAudioCtx.resume().catch(() => {});
+      const t0 = chatAudioCtx.currentTime + 0.02;
+      [[880, 0], [1174.66, 0.14]].forEach(([freq, dt]) => {
+        const osc = chatAudioCtx.createOscillator();
+        const gain = chatAudioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t0 + dt);
+        gain.gain.exponentialRampToValueAtTime(0.16, t0 + dt + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.22);
+        osc.connect(gain).connect(chatAudioCtx.destination);
+        osc.start(t0 + dt);
+        osc.stop(t0 + dt + 0.26);
+      });
+    } catch (e) {}
+  }
+
+  // 처음 불러온 목록은 기준으로만 잡아 두고(옛 메시지로 울리지 않게),
+  // 그 뒤 새로 생긴 '남이 보낸' 메시지에만 토스트·소리·진동을 낸다.
+  function announceNewIncomingMessages() {
+    const msgs = state.messages || {};
+    if (!announcedMsgIds) {
+      announcedMsgIds = new Set(Object.keys(msgs));
+      return;
+    }
+    let newest = null;
+    Object.entries(msgs).forEach(([id, m]) => {
+      if (!m || announcedMsgIds.has(id)) return;
+      if ((m.author || "") === state.me) return;
+      if (!newest || (m.created_at || "") >= (newest.m.created_at || "")) newest = { id, m };
+    });
+    Object.keys(msgs).forEach((id) => announcedMsgIds.add(id));
+    if (!newest) return;
+    if (chatTabVisible()) return; // 톡방을 보고 있으면 그냥 화면에 보이므로 조용히 넘어간다.
+    const author = personLabel(newest.m.author || "상대");
+    const text = String(newest.m.text || "").trim();
+    const preview = text
+      ? (text.length > 40 ? text.slice(0, 40) + "…" : text)
+      : (newest.m.photosId ? "사진을 보냈어요" : "파일을 보냈어요");
+    showChatToast("💌 " + author + " · " + preview);
+    if (document.visibilityState === "visible") {
+      playChatChime();
+      try { if (navigator.vibrate) navigator.vibrate([90, 50, 90]); } catch (e) {}
+    }
+  }
+
+  /* ===== 🔔 웹 푸시 설정 ===== */
   function pushSupported() {
     return ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
   }
 
+  function pushPermission() {
+    try { return ("Notification" in window) ? Notification.permission : "unsupported"; }
+    catch (e) { return "unsupported"; }
+  }
+
   function pushEnabledFlag() { return localStorage.getItem("esb_push_on") === "1"; }
+
+  let pushBusy = false;
 
   function refreshPushState() {
     const el = document.getElementById("mePushState");
+    const hint = document.getElementById("mePushHint");
+    const btn = document.getElementById("mePushBtn");
     if (!el) return;
     el.classList.remove("on", "warn");
-    if (!pushSupported()) { el.textContent = "미지원"; return; }
-    if (Notification.permission === "denied") { el.textContent = "차단됨"; el.classList.add("warn"); return; }
-    if (pushEnabledFlag() && Notification.permission === "granted") { el.textContent = "켜짐"; el.classList.add("on"); return; }
-    if (pushEnabledFlag()) { el.textContent = "권한 필요"; el.classList.add("warn"); return; }
-    el.textContent = "꺼짐";
+    const perm = pushPermission();
+    let stateText = "꺼짐";
+    let hintText = "눌러서 켜기";
+    if (pushBusy) {
+      stateText = "설정 중…";
+      hintText = "잠시만 기다려 주세요";
+    } else if (!pushSupported()) {
+      stateText = "미지원";
+      hintText = "이 브라우저는 웹 알림을 지원하지 않아요";
+    } else if (perm === "denied") {
+      stateText = "차단됨";
+      el.classList.add("warn");
+      hintText = "브라우저에서 알림을 허용해야 켤 수 있어요";
+    } else if (pushEnabledFlag() && perm === "granted") {
+      stateText = "켜짐";
+      el.classList.add("on");
+      hintText = "눌러서 끄기";
+    } else if (pushEnabledFlag()) {
+      stateText = "권한 필요";
+      el.classList.add("warn");
+      hintText = "알림 권한을 허용한 뒤 눌러 주세요";
+    }
+    el.textContent = stateText;
+    if (hint) hint.textContent = hintText;
+    if (btn) btn.disabled = pushBusy;
+  }
+
+  // 응답이 영영 오지 않아 '아무 반응 없는 버튼'이 되지 않도록 모든 단계에 시간 제한을 둔다.
+  function withTimeout(promise, ms, message) {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  async function ensurePushServiceWorker() {
+    if (!("serviceWorker" in navigator)) throw new Error("이 브라우저에서는 백그라운드 알림을 쓸 수 없어요.");
+    const swErr = "앱의 백그라운드 기능(서비스워커)을 준비하지 못했어요.\n앱을 완전히 껐다가 다시 열어 주세요.";
+    let reg = null;
+    try { reg = await navigator.serviceWorker.getRegistration(); } catch (e) {}
+    if (!reg) {
+      try { reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }); } catch (e) {}
+    }
+    if (reg && !reg.active) {
+      try { await withTimeout(reg.update(), 6000, "sw-update-timeout"); } catch (e) {}
+    }
+    try {
+      return await withTimeout(navigator.serviceWorker.ready, 12000, swErr);
+    } catch (e) {
+      throw new Error(swErr);
+    }
+  }
+
+  async function postWebPushRegistration(payload) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await withTimeout(fetch(NTFY_BASE + "/v1/webpush", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: payload,
+        }), 15000, "알림 서버 응답이 늦어요. 인터넷 연결을 확인해 주세요.");
+        if (res.ok) return;
+        lastErr = new Error("알림 서버가 등록을 거부했어요 (HTTP " + res.status + ").");
+      } catch (e) {
+        lastErr = (e && e.name === "TypeError")
+          ? new Error("알림 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
+          : e;
+      }
+      if (attempt < 1) await new Promise((r) => setTimeout(r, 1500));
+    }
+    throw lastErr || new Error("알림 서버에 연결하지 못했어요.");
   }
 
   async function registerPushSubscription() {
     if (!pushSupported()) throw new Error("이 브라우저에서는 알림을 쓸 수 없어요.");
     const cfg = await getPushTopics();
     const topic = cfg.topics[personKeyOf(state.me)];
-    const reg = await navigator.serviceWorker.ready;
+    if (!topic) throw new Error("알림 주소를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    const reg = await ensurePushServiceWorker();
     const keyBytes = urlBase64ToUint8Array(NTFY_WEB_PUSH_KEY);
-    let sub = await reg.pushManager.getSubscription();
+    let sub = null;
+    try { sub = await withTimeout(reg.pushManager.getSubscription(), 8000, "구독 확인 시간이 초과됐어요."); } catch (e) { sub = null; }
     if (sub && sub.options && sub.options.applicationServerKey) {
       const cur = new Uint8Array(sub.options.applicationServerKey);
       const same = cur.length === keyBytes.length && cur.every((v, i) => v === keyBytes[i]);
       if (!same) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
     }
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes });
+    if (!sub) {
+      try {
+        sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes }), 20000, "푸시 구독 시간이 초과됐어요. 잠시 뒤 다시 눌러 주세요.");
+      } catch (e) {
+        if (e && e.name === "NotAllowedError") throw new Error("알림 권한이 허용되지 않아 구독하지 못했어요.");
+        if (e && e.name === "AbortError") throw new Error("크롬 푸시 서비스에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+        throw new Error((e && e.message) ? e.message : "푸시 구독을 만들지 못했어요.");
+      }
+    }
     const payload = JSON.stringify({
       endpoint: sub.endpoint,
       auth: b64urlFromBuffer(sub.getKey("auth")),
       p256dh: b64urlFromBuffer(sub.getKey("p256dh")),
       topics: [topic],
     });
-    let lastErr = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const res = await fetch(NTFY_BASE + "/v1/webpush", {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=UTF-8" },
-          body: payload,
-        });
-        if (res.ok || res.type === "opaque") { lastErr = null; break; }
-        lastErr = new Error("알림 서버 응답 오류 (" + res.status + ")");
-      } catch (e) {
-        lastErr = e;
-      }
-      if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-    }
-    if (lastErr) {
+    try {
+      await postWebPushRegistration(payload);
+    } catch (e) {
       localStorage.setItem("esb_push_pending", "1");
-      throw new Error("알림 서버에 연결하지 못했어요. 네트워크를 확인하고 잠시 뒤 다시 켜 주세요.");
+      throw e;
     }
     localStorage.removeItem("esb_push_pending");
     localStorage.setItem("esb_push_on", "1");
     localStorage.setItem("esb_push_topic", topic);
   }
 
+  // 켠 직후 내 토픽으로 확인 알림을 한 번 보내, 알림이 정말 오는지 바로 볼 수 있게 한다.
+  async function sendPushTest() {
+    try {
+      const cfg = await getPushTopics();
+      const topic = cfg.topics[personKeyOf(state.me)];
+      if (!topic) return false;
+      const res = await withTimeout(fetch(NTFY_BASE + "/", {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({
+          topic,
+          title: "🔔 엘서방 알림이 켜졌어요",
+          message: "새 톡이 오면 이렇게 알려 드려요.",
+          tags: ["bell"],
+          priority: 4,
+          test: true,
+          click: APP_URL + "?tab=chat",
+        }),
+      }), 15000, "알림 확인 메시지 응답이 늦어요.");
+      return !!(res && res.ok);
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function unregisterPushSubscription() {
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
+      const reg = await withTimeout(navigator.serviceWorker.ready, 5000, "sw-timeout");
+      const sub = await withTimeout(reg.pushManager.getSubscription(), 5000, "sub-timeout");
       if (sub) {
         try {
           await fetch(NTFY_BASE + "/v1/webpush", {
@@ -3275,34 +3494,55 @@
     } catch (e) {}
     localStorage.removeItem("esb_push_on");
     localStorage.removeItem("esb_push_topic");
+    localStorage.removeItem("esb_push_pending");
   }
 
   async function togglePushNotifications() {
+    if (pushBusy) return;
     if (!pushSupported()) {
-      await appAlert("이 브라우저에서는 알림을 쓸 수 없어요. 홈 화면에 설치한 크롬 앱에서 켜 주세요.");
+      await appAlert("이 브라우저에서는 알림을 쓸 수 없어요.\n크롬 앱으로 열어 주세요.");
       return;
     }
-    if (pushEnabledFlag()) {
-      await unregisterPushSubscription();
-      refreshPushState();
-      await appAlert("새 톡 알림을 껐어요. 앱을 열어 둘 때만 톡이 바로 보여요.");
-      return;
-    }
-    let perm = Notification.permission;
-    if (perm === "default") perm = await Notification.requestPermission();
-    if (perm !== "granted") {
-      refreshPushState();
-      await appAlert("브라우저가 알림을 막고 있어요. 크롬 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요.");
-      return;
-    }
+    pushBusy = true;
+    refreshPushState();
+    let alertMsg = "";
     try {
-      await registerPushSubscription();
+      if (pushEnabledFlag()) {
+        await unregisterPushSubscription();
+        alertMsg = "새 톡 알림을 껐어요. 앱을 열어 둘 때만 톡이 바로 보여요.";
+      } else {
+        let perm = pushPermission();
+        if (perm === "default") {
+          try {
+            // 알림 권한 요청은 반드시 사용자가 누른 바로 그 순간(제스처 안에서) 불러야 한다.
+            perm = await withTimeout(Promise.resolve(Notification.requestPermission()), 180000, "권한 요청 시간 초과");
+          } catch (e) {
+            perm = pushPermission();
+          }
+          if (typeof perm !== "string") perm = "default";
+        }
+        if (perm !== "granted") {
+          alertMsg = (perm === "denied")
+            ? "알림이 차단되어 있어요.\n크롬 주소창의 자물쇠(또는 ⓘ) 아이콘 → 알림 → 허용으로 바꾸면 켤 수 있어요."
+            : "알림 권한을 허용해야 켤 수 있어요.\n크롬 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요.";
+        } else {
+          try {
+            await registerPushSubscription();
+            const tested = await sendPushTest();
+            alertMsg = tested
+              ? "새 톡 알림을 켰어요.\n다른 분이 톡을 보내면 앱을 닫아 두어도 알림이 와요.\n방금 온 '알림이 켜졌어요' 알림이 보이면 정상이에요."
+              : "새 톡 알림을 켰어요.\n다만 확인 알림은 보내지 못했어요. 인터넷 연결을 확인하고, 알림이 안 오면 다시 껐다가 켜 주세요.";
+          } catch (e) {
+            alertMsg = "알림을 켜지 못했어요.\n" + (e && e.message ? e.message : "잠시 뒤 다시 눌러 주세요.");
+          }
+        }
+      }
+    } finally {
+      // 안내창을 띄우기 전에 버튼 상태(켜짐/꺼짐)를 먼저 바로 보여 준다.
+      pushBusy = false;
       refreshPushState();
-      await appAlert("새 톡 알림을 켰어요. 다른 분이 톡을 보내면 앱을 닫아 두어도 알림이 와요.");
-    } catch (e) {
-      refreshPushState();
-      await appAlert("알림을 켜지 못했어요. " + (e && e.message ? e.message : ""));
     }
+    if (alertMsg) await appAlert(alertMsg);
   }
 
   // 새 톡을 보낸 뒤 나를 제외한 모두의 기기로 푸시를 보낸다 (내용 없이 알림만).
@@ -4398,6 +4638,7 @@
         migrateLegacyCoupon(data);
         migrateUrgentFlag(data);
         scheduleTodoReminders();
+        announceNewIncomingMessages();
       }
     } catch (e) {
       document.getElementById("syncDot").classList.add("offline");
@@ -5741,6 +5982,7 @@
 
   // 앱을 다시 열었을 때는 현상 홈 화면부터 보이게 한다 (1분 이상 백그라운드에 있다 돌아온 경우)
   let hiddenAt = 0;
+  let keepTabUntil = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       hiddenAt = Date.now();
@@ -5748,7 +5990,7 @@
       flushChatRead();
       return;
     }
-    if (hiddenAt && Date.now() - hiddenAt > 60000 && state.activeTab !== "home") {
+    if (hiddenAt && Date.now() - hiddenAt > 60000 && state.activeTab !== "home" && Date.now() > keepTabUntil) {
       switchTab("home");
     }
     hiddenAt = 0;
@@ -5765,9 +6007,12 @@
     navigator.serviceWorker.addEventListener("message", (event) => {
       const d = event.data || {};
       if (d.type === "open-chat") {
+        // 알림을 눌러 들어온 경우: 바로 아래 visibilitychange가 홈으로 돌리지 않게 잠시 막아 둔다.
+        keepTabUntil = Date.now() + 4000;
         switchTab("chat");
         syncFromCloud(true);
       } else if (d.type === "open-todos") {
+        keepTabUntil = Date.now() + 4000;
         switchTab("tasks");
         syncFromCloud(false);
       } else if (d.type === "todo-push") {
@@ -7656,7 +7901,7 @@
     if (syncTimer) clearInterval(syncTimer);
     syncTimer = setInterval(() => syncFromCloud(false), 3000);
     refreshPushState();
-    if ((pushEnabledFlag() || localStorage.getItem("esb_push_pending") === "1") && pushSupported() && Notification.permission === "granted") {
+    if ((pushEnabledFlag() || localStorage.getItem("esb_push_pending") === "1") && pushSupported() && pushPermission() === "granted") {
       setTimeout(() => { registerPushSubscription().then(() => refreshPushState()).catch(() => {}); }, 1500);
     }
   }
