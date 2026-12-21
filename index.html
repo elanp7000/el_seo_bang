@@ -2594,7 +2594,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v58";
+  const APP_VERSION = "v59";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -4641,6 +4641,10 @@
       }
     } catch (e) {
       document.getElementById("syncDot").classList.add("offline");
+      if (!window.__esbSyncWarned) {
+        window.__esbSyncWarned = true;
+        setTimeout(() => appAlert("데이터를 불러오지 못했어요. 로그아웃한 뒤 원래 계정으로 다시 로그인해 주세요. 데이터는 서버에 그대로 있어요."), 500);
+      }
       const cached = JSON.parse(localStorage.getItem("esb_cache") || "null");
       if (cached) {
         state.shopping = cached.shopping || {};
