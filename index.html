@@ -2297,7 +2297,6 @@
         </button>
         <button id="meInviteLinkBtn" class="sheet-item" type="button">🔗 초대 링크 복사</button>
         <button id="meInviteBtn" class="sheet-item" type="button">🔑 초대 코드 복사 (0714)</button>
-        <button id="meInstallBtn" class="sheet-item" type="button">📲 홈 화면에 앱 설치</button>
         <button id="meUpdateBtn" class="sheet-item" type="button">
           <span class="sheet-item-row">
             <span>🔄 앱 업데이트</span>
@@ -2595,7 +2594,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v57";
+  const APP_VERSION = "v58";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -2976,7 +2975,7 @@
       appAlert(`초대 코드는 ${INVITE_CODE}예요.`);
     }
   });
-  document.getElementById("meInstallBtn").addEventListener("click", async () => {
+  document.getElementById("meInstallBtn")?.addEventListener("click", async () => {
     if (!deferredPrompt) {
       appAlert("크롬 오른쪽 위 ⋮ 메뉴에서 '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요.");
       return;
