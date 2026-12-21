@@ -2270,7 +2270,7 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab-btn" data-tab="shopping" type="button">🛒 살것 <span id="cntShopping" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="tasks" type="button">✅ 할일</button>
+      <button class="tab-btn" data-tab="tasks" type="button">✅ 할일 <span id="cntTodo" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="calendar" type="button">📅 캘린더</button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
@@ -2594,7 +2594,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v60";
+  const APP_VERSION = "v61";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -4680,6 +4680,8 @@
     const shopArr = arrFromObj(state.shopping);
     document.getElementById("cntShopping").textContent = shopArr.filter((i) => !i.bought).length;
     document.getElementById("cntCoupons").textContent = arrFromObj(state.coupons).filter(couponIsOpen).length;
+    const cntTodoEl = document.getElementById("cntTodo");
+    if (cntTodoEl) cntTodoEl.textContent = arrFromObj(state.checklist).filter((i) => !i.done).length;
   }
 
   function getFolderOrder() {
