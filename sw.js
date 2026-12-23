@@ -1,4 +1,5 @@
-const CACHE_NAME = "el-seobang-v61";
+const CACHE_NAME = "el-seobang-v62";
+const SHARE_CACHE = "esb-share-v1";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -10,22 +11,91 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== SHARE_CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET" || !event.request.url.startsWith(self.location.origin)) {
-    return;
+/* ===== 📤 공유 대상(Web Share Target) =====
+   휴대전화 공유 목록에서 엘서방을 고르면 POST ./share 로 들어온다.
+   GitHub Pages 같은 정적 호스팅은 POST를 받으면 405 Not Allowed를 내므로
+   서비스워커가 여기서 가로채 공유 내용을 임시 저장한 뒤 톡방으로 넘긴다. */
+async function handleShareTarget(request) {
+  const scope = self.registration.scope;
+  const metaUrl = new URL("./share-data/meta.json", scope).toString();
+  try {
+    let title = "";
+    let text = "";
+    let url = "";
+    let files = [];
+    if (request.method === "POST") {
+      const form = await request.formData();
+      title = String(form.get("title") || "");
+      text = String(form.get("text") || "");
+      url = String(form.get("url") || "");
+      files = form.getAll("files").filter((f) => f && typeof f === "object" && f.size > 0);
+    } else {
+      // 주소로 실려 온 공유 내용(./share?title=...&url=...)
+      const sp = new URL(request.url).searchParams;
+      title = String(sp.get("title") || "");
+      text = String(sp.get("text") || "");
+      url = String(sp.get("url") || "");
+    }
+    const cache = await caches.open(SHARE_CACHE);
+    // 이전에 남은 공유 내용이 있으면 먼저 비운다.
+    const oldKeys = await cache.keys();
+    await Promise.all(oldKeys.map((k) => cache.delete(k)));
+    const meta = { title, text, url, files: [], at: Date.now() };
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const key = new URL("./share-data/file-" + i, scope).toString();
+      await cache.put(key, new Response(f, {
+        headers: {
+          "Content-Type": f.type || "application/octet-stream",
+          "X-File-Name": encodeURIComponent(f.name || ("shared-" + i)),
+        },
+      }));
+      meta.files.push({ key, name: f.name || ("shared-" + i), type: f.type || "application/octet-stream", size: f.size || 0 });
+    }
+    await cache.put(metaUrl, new Response(JSON.stringify(meta), {
+      headers: { "Content-Type": "application/json" },
+    }));
+  } catch (e) {
+    // 저장에 실패해도 앱은 열어 준다. 앱 쪽에서 안내한다.
+    try {
+      const cache = await caches.open(SHARE_CACHE);
+      await cache.put(metaUrl, new Response(JSON.stringify({ error: true, files: [] }), {
+        headers: { "Content-Type": "application/json" },
+      }));
+    } catch (e2) {}
   }
-  // 🔄 버전 확인용 파일은 절대 캐시하지 않고 항상 네트워크에서 새로 받는다.
+  // 303으로 돌려보내면 앱이 GET ./?tab=chat&share=1 로 열려 임시 저장을 꺼내 톡방에 넣는다.
+  return Response.redirect(new URL("./?tab=chat&share=1", scope).toString(), 303);
+}
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
   let reqPath = "";
   try {
-    reqPath = new URL(event.request.url).pathname;
+    reqPath = new URL(req.url).pathname;
   } catch (e) {
     reqPath = "";
   }
+  // 공유 대상(POST ./share, 또는 주소로 들어온 GET ./share)은 서비스워커가 직접 받는다.
+  // 서비스워커가 가로채지 않으면 정적 호스팅이 POST를 거부해 405가 난다.
+  if (req.url.startsWith(self.location.origin) && /\/share\/?$/.test(reqPath)) {
+    if (req.method === "POST" || req.method === "GET") {
+      // 처리 중 예기치 못한 오류가 나도 405 화면 대신 톡방으로 연다.
+      event.respondWith(handleShareTarget(req).catch(() =>
+        Response.redirect(new URL("./?tab=chat&share=1", self.registration.scope).toString(), 303)
+      ));
+    }
+    return;
+  }
+  if (req.method !== "GET" || !req.url.startsWith(self.location.origin)) {
+    return;
+  }
+  // 🔄 버전 확인용 파일은 절대 캐시하지 않고 항상 네트워크에서 새로 받는다.
   if (reqPath.endsWith("/version.json")) {
     event.respondWith(fetch(event.request, { cache: "no-store" }));
     return;

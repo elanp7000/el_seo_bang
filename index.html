@@ -2594,7 +2594,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v61";
+  const APP_VERSION = "v62";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -7756,31 +7756,54 @@
   });
 
   /* ===== 📤 공유 대상(Web Share Target)으로 들어온 내용 처리 =====
-     서비스워커가 임시 저장해 둔 공유 이미지·텍스트를 읽어 톡방으로 바로 보낸다. */
+     서비스워커가 임시 저장해 둔 공유 이미지·텍스트를 읽어 톡방으로 바로 보낸다.
+     서비스워커를 거치지 않고 주소에 실려 온 공유 내용(?share=1&title=...&text=...&url=...)도 받는다. */
   let shareProcessing = false;
+  // 주소에 실려 온 공유 내용을 꺼낸다. 공유 표시가 없으면 null.
+  function shareFromQuery() {
+    const p = new URLSearchParams(location.search);
+    const title = p.get("title") || "";
+    const text = p.get("text") || "";
+    const url = p.get("url") || "";
+    if (!p.has("share") && !title && !text && !url) return null;
+    return { title, text, url, files: [], fromQuery: true };
+  }
+  // 주소창에서 공유용 파라미터를 지운다(새로고침해도 다시 들어오지 않게).
+  function clearShareQuery() {
+    try {
+      const p = new URLSearchParams(location.search);
+      if (!p.has("share") && !p.has("title") && !p.has("text") && !p.has("url")) return;
+      ["share", "title", "text", "url"].forEach((k) => p.delete(k));
+      const qs = p.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch (e) {}
+  }
   async function processPendingShare() {
-    if (shareProcessing || !("caches" in window)) return;
+    if (shareProcessing) return;
     let meta = null;
     let cache = null;
-    try {
-      cache = await caches.open("esb-share-v1");
-      const metaRes = await cache.match(new URL("./share-data/meta.json", location.href).toString());
-      if (!metaRes) return;
-      meta = await metaRes.json();
-    } catch (e) { return; }
+    if ("caches" in window) {
+      try {
+        cache = await caches.open("esb-share-v1");
+        const metaRes = await cache.match(new URL("./share-data/meta.json", location.href).toString());
+        if (metaRes) meta = await metaRes.json();
+      } catch (e) { meta = null; }
+    }
+    if (!meta) meta = shareFromQuery();
     if (!meta) return;
     shareProcessing = true;
     try {
       switchTab("chat");
       if (meta.error) {
-        await clearPendingShare(cache);
+        if (cache) await clearPendingShare(cache);
+        clearShareQuery();
         await appAlert("공유한 내용을 받지 못했어요. 다시 한 번 공유해 주세요.");
         return;
       }
       const files = [];
       for (const info of (meta.files || [])) {
         try {
-          const res = await cache.match(info.key);
+          const res = cache ? await cache.match(info.key) : null;
           if (!res) continue;
           const blob = await res.blob();
           files.push(new File([blob], info.name || "shared", { type: info.type || blob.type || "application/octet-stream" }));
@@ -7790,7 +7813,8 @@
         .map((s) => String(s || "").trim()).filter(Boolean)
         .filter((s, i, a) => a.indexOf(s) === i).join("\n");
       // 읽었으면 임시 저장은 먼저 지운다(중복 전송 방지).
-      await clearPendingShare(cache);
+      if (cache) await clearPendingShare(cache);
+      clearShareQuery();
       if (!files.length && !sharedText) return;
       if (files.length) {
         for (let i = 0; i < files.length; i++) {
