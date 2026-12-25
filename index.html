@@ -533,6 +533,39 @@
       .chat-toast { transition: none; }
     }
 
+    /* 📡 서버 동기화가 잠시 끊겼을 때 차단 팝업 대신 잠깐 띄우는 작은 안내 */
+    .sync-banner {
+      position: fixed;
+      top: calc(96px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translate(-50%, -160%);
+      max-width: calc(100vw - 24px);
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.10);
+      z-index: 85;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .sync-banner.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sync-banner { transition: none; }
+    }
+
     .logout-btn {
       border: none;
       background: transparent;
@@ -2588,13 +2621,14 @@
 </div>
 
 <div id="chatToast" class="chat-toast" role="status" aria-live="polite"></div>
+<div id="syncBanner" class="sync-banner" role="status" aria-live="polite">연결이 잠시 끊겨요 · 저장된 내용을 보여 드려요</div>
 
 <script>
   const FIREBASE_API_KEY = "AIzaSyCLiNDzoW8OdjqtH80e00EWtSUK4rCYb7Q";
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v62";
+  const APP_VERSION = "v63";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -2621,6 +2655,15 @@
   let isSignupMode = false;
   let selectedRole = "엘엔프";
   let syncTimer = null;
+  // 서버 동기화 상태. 앱을 막 깨운 직후처럼 잠깐 끊긴 'Failed to fetch'는 조용히 다시 시도하고,
+  // 연속으로 계속 실패할 때만(그것도 저장된 내용이 없을 때만 팝업으로) 알린다.
+  let syncInFlight = false;
+  let syncFailCount = 0;
+  let syncRetryTimer = null;
+  let syncPendingScroll = null;
+  let syncBannerTimer = null;
+  const SYNC_RETRY_DELAYS = [700, 1500, 3000];
+  const SYNC_NOTIFY_AFTER = 4;
 
   const HOME_BANNERS = [
     { id: "orb", label: "🔮 구슬", src: "assets/banner-orb.jpg" },
@@ -2934,6 +2977,9 @@
 
   document.getElementById("logoutBtn").addEventListener("click", () => {
     if (syncTimer) clearInterval(syncTimer);
+    if (syncRetryTimer) { clearTimeout(syncRetryTimer); syncRetryTimer = null; }
+    syncFailCount = 0;
+    hideSyncBanner();
     closeMeSheet();
     localStorage.removeItem("esb_auth");
     authSession = null;
@@ -4613,56 +4659,103 @@
     });
   }
 
+  function applyCloudState(src, scrollChat = false) {
+    state.shopping = src.shopping || {};
+    state.todos = src.todos || {};
+    state.messages = src.messages || {};
+    applyPendingMessages();
+    state.anniversaries = src.anniversaries || {};
+    state.coupons = src.coupons || {};
+    state.checklist = src.checklist || {};
+    state.records = src.records || {};
+    state.memo = src.memo || null;
+    state.reads = src.reads || {};
+    state.settings = src.settings || {};
+    state.folderOrder = Array.isArray(state.settings.folder_order) ? state.settings.folder_order.slice() : null;
+    renderAll(scrollChat);
+  }
+
+  function showSyncBanner() {
+    const el = document.getElementById("syncBanner");
+    if (!el) return;
+    el.classList.add("show");
+    if (syncBannerTimer) clearTimeout(syncBannerTimer);
+    syncBannerTimer = setTimeout(() => el.classList.remove("show"), 7000);
+  }
+
+  function hideSyncBanner() {
+    const el = document.getElementById("syncBanner");
+    if (el) el.classList.remove("show");
+    if (syncBannerTimer) { clearTimeout(syncBannerTimer); syncBannerTimer = null; }
+  }
+
+  // 실패 직후 조금씩 간격을 늘려 가며 자동으로 다시 시도한다.
+  function scheduleSyncRetry() {
+    if (syncRetryTimer) return;
+    const delay = SYNC_RETRY_DELAYS[Math.min(syncFailCount - 1, SYNC_RETRY_DELAYS.length - 1)];
+    if (!delay) return;
+    syncRetryTimer = setTimeout(() => {
+      syncRetryTimer = null;
+      syncFromCloud(false);
+    }, delay);
+  }
+
   async function syncFromCloud(scrollChat = false) {
+    if (syncInFlight) {
+      syncPendingScroll = syncPendingScroll || scrollChat;
+      return;
+    }
+    syncInFlight = true;
     try {
       const data = await dbRequest("");
+      syncFailCount = 0;
+      if (syncRetryTimer) { clearTimeout(syncRetryTimer); syncRetryTimer = null; }
+      hideSyncBanner();
       document.getElementById("syncDot").classList.remove("offline");
       if (data) {
-        state.shopping = data.shopping || {};
-        state.todos = data.todos || {};
-        state.messages = data.messages || {};
-        applyPendingMessages();
-        state.anniversaries = data.anniversaries || {};
-        state.coupons = data.coupons || {};
-        state.checklist = data.checklist || {};
-        state.records = data.records || {};
-        state.memo = data.memo || null;
-        state.reads = data.reads || {};
-        state.settings = data.settings || {};
-        state.folderOrder = Array.isArray(state.settings.folder_order) ? state.settings.folder_order.slice() : null;
+        applyCloudState(data, scrollChat);
         localStorage.setItem("esb_cache", JSON.stringify(data));
-      }
-      renderAll(scrollChat);
-      if (data) {
         migrateLegacyCoupon(data);
         migrateUrgentFlag(data);
         scheduleTodoReminders();
         announceNewIncomingMessages();
+      } else {
+        renderAll(scrollChat);
       }
     } catch (e) {
       document.getElementById("syncDot").classList.add("offline");
-      if (!window.__esbSyncWarned) {
-        window.__esbSyncWarned = true;
-        setTimeout(() => appAlert("데이터를 불러오지 못했어요. (" + (e && e.message ? e.message : "연결 오류") + ") 이 화면을 캡처해 보내 주세요. 데이터는 서버에 그대로 있어요."), 500);
+      if (e && e.message === "UNAUTHORIZED") {
+        // 로그인 화면으로 넘어갔으므로 재시도·안내를 하지 않는다.
+      } else {
+        syncFailCount++;
+        const cached = JSON.parse(localStorage.getItem("esb_cache") || "null");
+        if (cached) applyCloudState(cached, scrollChat);
+        if (syncFailCount < SYNC_NOTIFY_AFTER) {
+          // 앱을 막 깨운 직후처럼 잠깐 끊긴 경우: 팝업 없이 곧바로 다시 시도한다.
+          scheduleSyncRetry();
+        } else if (cached) {
+          // 저장된 내용이 이미 화면에 떠 있으므로 차단 팝업 대신 작은 안내만 띄운다.
+          showSyncBanner();
+        } else if (!window.__esbSyncWarned) {
+          // 보여 줄 내용이 아무것도 없고 계속 실패할 때만 한 번 알린다.
+          window.__esbSyncWarned = true;
+          setTimeout(() => appAlert("데이터를 불러오지 못했어요. (" + (e && e.message ? e.message : "연결 오류") + ") 이 화면을 캡처해 보내 주세요. 데이터는 서버에 그대로 있어요."), 500);
+        }
       }
-      const cached = JSON.parse(localStorage.getItem("esb_cache") || "null");
-      if (cached) {
-        state.shopping = cached.shopping || {};
-        state.todos = cached.todos || {};
-        state.messages = cached.messages || {};
-        applyPendingMessages();
-        state.anniversaries = cached.anniversaries || {};
-        state.coupons = cached.coupons || {};
-        state.checklist = cached.checklist || {};
-        state.records = cached.records || {};
-        state.memo = cached.memo || null;
-        state.reads = cached.reads || {};
-        state.settings = cached.settings || {};
-        state.folderOrder = Array.isArray(state.settings.folder_order) ? state.settings.folder_order.slice() : null;
-        renderAll(scrollChat);
+    } finally {
+      syncInFlight = false;
+      if (syncPendingScroll !== null) {
+        const sc = syncPendingScroll;
+        syncPendingScroll = null;
+        syncFromCloud(sc);
       }
     }
   }
+
+  document.getElementById("syncBanner").addEventListener("click", () => {
+    hideSyncBanner();
+    syncFromCloud(false);
+  });
 
   function getPrimaryAnniv(annivs) {
     if (!annivs || !annivs.length) return null;
@@ -6001,7 +6094,10 @@
     hiddenAt = 0;
     refreshChatBadge();
     checkForUpdate();
+    // 백그라운드에서 돌아오면 곧바로 최신 내용으로 맞춘다.
+    syncFromCloud(false);
   });
+  window.addEventListener("online", () => syncFromCloud(false));
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
