@@ -1,4 +1,4 @@
-const CACHE_NAME = "el-seobang-v64";
+const CACHE_NAME = "el-seobang-v65";
 const SHARE_CACHE = "esb-share-v1";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./assets/banner-orb.jpg"];
 
@@ -69,8 +69,9 @@ async function handleShareTarget(request) {
       }));
     } catch (e2) {}
   }
-  // 303으로 돌려보내면 앱이 GET ./?tab=chat&share=1 로 열려 임시 저장을 꺼내 톡방에 넣는다.
-  return Response.redirect(new URL("./?tab=chat&share=1", scope).toString(), 303);
+  // 303으로 돌려보내면 앱이 GET ./?tab=tasks&share=1 로 열려 임시 저장을 꺼내 할일 탭의 메모 칸에 채운다.
+  // (v65: 톡방 탭 제거 — 공유 내용을 톡이 아니라 할일 탭 메모로 받는다. 예전 ?tab=chat도 앱이 홈으로 안전하게 돌린다.)
+  return Response.redirect(new URL("./?tab=tasks&share=1", scope).toString(), 303);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -85,9 +86,9 @@ self.addEventListener("fetch", (event) => {
   // 서비스워커가 가로채지 않으면 정적 호스팅이 POST를 거부해 405가 난다.
   if (req.url.startsWith(self.location.origin) && /\/share\/?$/.test(reqPath)) {
     if (req.method === "POST" || req.method === "GET") {
-      // 처리 중 예기치 못한 오류가 나도 405 화면 대신 톡방으로 연다.
+      // 처리 중 예기치 못한 오류가 나도 405 화면 대신 할일 탭으로 연다.
       event.respondWith(handleShareTarget(req).catch(() =>
-        Response.redirect(new URL("./?tab=chat&share=1", self.registration.scope).toString(), 303)
+        Response.redirect(new URL("./?tab=tasks&share=1", self.registration.scope).toString(), 303)
       ));
     }
     return;

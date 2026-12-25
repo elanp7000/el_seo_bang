@@ -577,9 +577,10 @@
       white-space: nowrap;
     }
 
+    /* v65: 살것 · 할일 · 쿠폰 세 탭만 남겨 가로 폭을 셋이 고르게 나눠 쓴다. */
     .tabs {
       display: flex;
-      gap: 2px;
+      gap: 6px;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -591,10 +592,10 @@
       border: none;
       background: transparent;
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 13.5px;
       font-weight: 700;
       letter-spacing: -0.04em;
-      padding: 10px 1px;
+      padding: 11px 4px;
       border-bottom: 2.5px solid transparent;
       cursor: pointer;
       white-space: nowrap;
@@ -2344,12 +2345,10 @@
         <button id="userBadge" class="nick-pill" type="button" title="내 정보·설정"><span id="userBadgeName">엘엔프</span><span id="userBadgeDot" class="update-dot" style="display:none;" title="새 버전 있음">●</span></button>
       </div>
     </div>
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" aria-label="살것 · 할일 · 쿠폰">
       <button class="tab-btn" data-tab="shopping" type="button">🛒 살것 <span id="cntShopping" class="tab-count">0</span></button>
       <button class="tab-btn" data-tab="tasks" type="button">✅ 할일 <span id="cntTodo" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="calendar" type="button">📅 캘린더</button>
       <button class="tab-btn" data-tab="coupons" type="button">🎟️ 쿠폰 <span id="cntCoupons" class="tab-count">0</span></button>
-      <button class="tab-btn" data-tab="chat" type="button">💬 톡방 <span id="cntChat" class="tab-count" style="display:none;">0</span></button>
     </nav>
   </header>
 
@@ -2366,7 +2365,7 @@
       <div class="sheet-list">
         <button id="mePushBtn" class="sheet-item" type="button">
           <span class="sheet-item-row">
-            <span>🔔 새 톡 알림</span>
+            <span>🔔 할 일 알림</span>
             <span id="mePushState" class="sheet-item-state">확인 중</span>
           </span>
           <span id="mePushHint" class="sheet-item-sub"></span>
@@ -2647,7 +2646,9 @@
       </div>
     </section>
 
-    <section id="panel-chat" class="panel">
+    <!-- v65: 상단 탭에서 톡방을 뺐다. 예전 톡 코드의 DOM 참조가 null이 되지 않도록
+         패널 자체는 화면에 뜨지 않는 채로 남겨 둔다(서버의 대화 데이터도 그대로). -->
+    <section id="panel-chat" class="panel" aria-hidden="true">
       <div id="chatList" class="chat-list"></div>
       <div id="gphotosBar" class="gphotos-bar">
         <button id="gphotosConnectBtn" class="gphotos-btn" type="button">📷 구글 포토 연결</button>
@@ -2685,7 +2686,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v64";
+  const APP_VERSION = "v65";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -3326,23 +3327,12 @@
   let chatOpenedExplicitly = false;
 
   function refreshChatBadge(markRendered = false) {
-    // 톡 탭을 직접 열어 렌더링한 경우(markRendered)에는 visibilityState가
-    // hidden으로 보고되는 환경(자동화 브라우저 등)에서도 읽음으로 기록한다.
-    // 데이터 동기화가 늦게 끝나도 그때 기록되도록 chatOpenedExplicitly를 유지하되,
-    // 화면이 백그라운드로 가면 해제해 새 메시지가 자동으로 읽음 처리되지 않게 한다.
-    if (chatTabVisible() || ((markRendered || chatOpenedExplicitly) && chatTabRendered())) markChatRead();
-    const n = unreadCountFor(state.me);
-    const cnt = document.getElementById("cntChat");
-    if (cnt) {
-      cnt.textContent = n ? String(n) : "";
-      cnt.style.display = n ? "inline-block" : "none";
-    }
-    applyAppBadge(n);
-    const visible = chatTabVisible();
-    if (lastPostedBadge !== n || lastPostedChatVisible !== visible) {
-      lastPostedBadge = n;
-      lastPostedChatVisible = visible;
-      postToWorker({ type: "badge", count: n, chatVisible: visible });
+    // v65: 톡방·톡 배지 제거. 예전 톡 알림이 남긴 앱 배지만 한 번 지워 둔다(읽음 저장은 하지 않는다).
+    if (lastPostedBadge !== 0) {
+      lastPostedBadge = 0;
+      lastPostedChatVisible = false;
+      applyAppBadge(0);
+      postToWorker({ type: "clear" });
     }
   }
 
@@ -3363,7 +3353,6 @@
   document.getElementById("chatToast").addEventListener("click", () => {
     const t = document.getElementById("chatToast");
     if (t) t.classList.remove("show");
-    switchTab("chat");
   });
 
   function playChatChime() {
@@ -3566,11 +3555,11 @@
         body: JSON.stringify({
           topic,
           title: "🔔 엘서방 알림이 켜졌어요",
-          message: "새 톡이 오면 이렇게 알려 드려요.",
+          message: "할 일 알림이 이렇게 도착해요.",
           tags: ["bell"],
           priority: 4,
           test: true,
-          click: APP_URL + "?tab=chat",
+          click: APP_URL + "?tab=tasks",
         }),
       }), 15000, "알림 확인 메시지 응답이 늦어요.");
       return !!(res && res.ok);
@@ -3611,7 +3600,7 @@
     try {
       if (pushEnabledFlag()) {
         await unregisterPushSubscription();
-        alertMsg = "새 톡 알림을 껐어요. 앱을 열어 둘 때만 톡이 바로 보여요.";
+        alertMsg = "할 일 알림을 껐어요. 앱을 열어 둘 때만 알려 드려요.";
       } else {
         let perm = pushPermission();
         if (perm === "default") {
@@ -3632,8 +3621,8 @@
             await registerPushSubscription();
             const tested = await sendPushTest();
             alertMsg = tested
-              ? "새 톡 알림을 켰어요.\n다른 분이 톡을 보내면 앱을 닫아 두어도 알림이 와요.\n방금 온 '알림이 켜졌어요' 알림이 보이면 정상이에요."
-              : "새 톡 알림을 켰어요.\n다만 확인 알림은 보내지 못했어요. 인터넷 연결을 확인하고, 알림이 안 오면 다시 껐다가 켜 주세요.";
+              ? "할 일 알림을 켰어요.\n할 일·메모의 알림 시간이 되면 앱을 닫아 두어도 알려 드려요.\n방금 온 '알림이 켜졌어요' 알림이 보이면 정상이에요."
+              : "할 일 알림을 켰어요.\n다만 확인 알림은 보내지 못했어요. 인터넷 연결을 확인하고, 알림이 안 오면 다시 껐다가 켜 주세요.";
           } catch (e) {
             alertMsg = "알림을 켜지 못했어요.\n" + (e && e.message ? e.message : "잠시 뒤 다시 눌러 주세요.");
           }
@@ -4719,14 +4708,14 @@
   function applyCloudState(src, scrollChat = false) {
     state.shopping = src.shopping || {};
     state.todos = src.todos || {};
-    state.messages = src.messages || {};
-    applyPendingMessages();
+    // v65: 톡방 화면을 뺐다. 대화(/messages)·읽음(/reads) 데이터는 서버에 그대로 두고 화면 상태로는 읽지 않는다.
+    state.messages = {};
+    state.reads = {};
     state.anniversaries = src.anniversaries || {};
     state.coupons = src.coupons || {};
     state.checklist = src.checklist || {};
     state.records = src.records || {};
     state.memo = src.memo || null;
-    state.reads = src.reads || {};
     state.settings = src.settings || {};
     state.folderOrder = Array.isArray(state.settings.folder_order) ? state.settings.folder_order.slice() : null;
     renderAll(scrollChat);
@@ -4775,7 +4764,6 @@
         migrateLegacyCoupon(data);
         migrateUrgentFlag(data);
         scheduleTodoReminders();
-        announceNewIncomingMessages();
       } else {
         renderAll(scrollChat);
       }
@@ -4822,16 +4810,28 @@
       || annivs[0];
   }
 
+  // v65: 상단 '할일' 배지와 홈 '남은 할 일'이 같은 기준으로 세도록 한군데에서 모은다.
+  //   = 날짜 없는 체크 목록(state.checklist)의 미완료 + 날짜 있는 할 일(state.todos 중 kind=todo)의 미완료.
+  //   메모·기록·기념일은 할 일이 아니므로 세지 않는다.
+  function openTodoItems() {
+    const checklistOpen = arrFromObj(state.checklist).filter((c) => !c.done);
+    const scheduledOpen = arrFromObj(state.todos)
+      .filter((t) => todoKindOf(t) === "todo" && !t.done)
+      .sort((a, b) => todoSortValue(a) - todoSortValue(b));
+    return scheduledOpen.concat(checklistOpen);
+  }
+
   function renderHeader() {
     const badgeNameEl = document.getElementById("userBadgeName");
     if (badgeNameEl) badgeNameEl.textContent = personLabel(state.me);
-    document.getElementById("chatInput").placeholder = "메시지 입력";
+    const chatInputEl = document.getElementById("chatInput");
+    if (chatInputEl) chatInputEl.placeholder = "메시지 입력";
 
     const shopArr = arrFromObj(state.shopping);
     document.getElementById("cntShopping").textContent = shopArr.filter((i) => !i.bought).length;
     document.getElementById("cntCoupons").textContent = arrFromObj(state.coupons).filter(couponIsOpen).length;
     const cntTodoEl = document.getElementById("cntTodo");
-    if (cntTodoEl) cntTodoEl.textContent = arrFromObj(state.checklist).filter((i) => !i.done).length;
+    if (cntTodoEl) cntTodoEl.textContent = openTodoItems().length;
   }
 
   function getFolderOrder() {
@@ -5025,7 +5025,7 @@
 
   /* 🗓️ 캘린더 상태: 보고 있는 달과 선택한 날 */
   /* 섹션 분리: 캘린더(일정·기념일)와 할일(할 일·기록·메모)이 같은 달력 모양을 나눠 쓴다 */
-  let calSection = "calendar"; // "calendar" | "tasks"
+  let calSection = "tasks"; // v65: 캘린더 탭 제거 — 할일 화면(tasks 섹션)만 쓴다. "calendar" 섹션은 더 열지 않는다.
   const CAL_SECTION_KINDS = { calendar: ["event"], tasks: ["todo", "memo"] };
   const CAL_SECTION_FOLDERS = { calendar: ["anniv"], tasks: ["todo", "memo", "record"] };
   function calSectionItems(all) {
@@ -5562,6 +5562,19 @@
       anniv: "등록된 기념일이 없어요.<br/>위 추가 칸에서 종류를 기념일로 골라 넣어 보세요.",
     };
     html += "<!--FOLDERS-->";
+    // 연도별 하위 폴더(다가오는 것 → 지난 것) 그리기
+    const yearGroupsHtml = (key, list) => calGroupByYear(list, today, key).map((g) => {
+      const gOpen = calSubfolderIsOpen(key, g);
+      return `<div class="cal-subfolder">
+              <div class="cal-subfolder-head">
+                <button type="button" class="cal-subfolder-toggle" data-subfolder-toggle="${key}|${g.key}" data-subfolder-default="${g.defaultOpen ? "1" : "0"}" aria-expanded="${gOpen ? "true" : "false"}">
+                  <span>${escapeHtml(g.label)}</span>
+                  <span class="cal-folder-count">${g.items.length}건</span>
+                  <span class="cal-folder-caret">${gOpen ? "▾" : "▸"}</span>
+                </button>
+              </div>${gOpen ? `<div class="cal-subfolder-body">${g.items.map(cardHtml).join("")}</div>` : ""}
+            </div>`;
+    }).join("");
     const sectionFolderOrder = calFolderOrder.filter((k) => (CAL_SECTION_FOLDERS[calSection] || []).indexOf(k) !== -1);
     sectionFolderOrder.forEach((key, idx) => {
       const def = CAL_FOLDER_DEFS.find((f) => f.key === key);
@@ -5583,30 +5596,24 @@
         if (key === "todo" && items.some((t) => t.done)) {
           html += `<div class="cal-folder-clear"><button id="clearDoneBtn" class="clear-btn" type="button">한 일 비우기</button></div>`;
         }
-        if (key === "todo") html += checklistHtml();
-        if (key === "record") html += recordsHtml();
-        if (key === "record") {
+        if (key === "todo") {
+          // v65 빈 문구 수정: 날짜 없는 체크 목록(state.checklist)과 날짜 있는 할 일(state.todos)을 합친 folderCount가
+          //   한 건이라도 있으면 '등록된 할 일이 없어요.'를 띄우지 않는다. 진짜 0건일 때만 보여 준다.
+          if (!folderCount) {
+            html += `<div class="empty">${folderEmptyText.todo}</div>`;
+          } else {
+            if (checklistItems.length) html += checklistHtml();
+            if (items.length) html += yearGroupsHtml(key, items);
+          }
+        } else if (key === "record") {
           // 기록 폴더는 경과 기록 카드만 보여 준다 (위 recordsHtml).
+          html += recordsHtml();
         } else if (!items.length) {
           html += `<div class="empty">${folderEmptyText[key]}</div>`;
         } else if (key === "anniv") {
           html += items.map(annivCardHtml).join("");
         } else {
-          calGroupByYear(items, today, key).forEach((g) => {
-            const gOpen = calSubfolderIsOpen(key, g);
-            html += `<div class="cal-subfolder">
-              <div class="cal-subfolder-head">
-                <button type="button" class="cal-subfolder-toggle" data-subfolder-toggle="${key}|${g.key}" data-subfolder-default="${g.defaultOpen ? "1" : "0"}" aria-expanded="${gOpen ? "true" : "false"}">
-                  <span>${escapeHtml(g.label)}</span>
-                  <span class="cal-folder-count">${g.items.length}건</span>
-                  <span class="cal-folder-caret">${gOpen ? "▾" : "▸"}</span>
-                </button>
-              </div>`;
-            if (gOpen) {
-              html += `<div class="cal-subfolder-body">${g.items.map(cardHtml).join("")}</div>`;
-            }
-            html += `</div>`;
-          });
+          html += yearGroupsHtml(key, items);
         }
         html += `</div>`;
       }
@@ -5999,13 +6006,7 @@
     const shopArr = arrFromObj(state.shopping);
     const todayUnbought = shopArr.filter((i) => i.category === "당장 살 것" && !i.bought);
     const totalUnbought = shopArr.filter((i) => !i.bought).length;
-    const todoOpen = arrFromObj(state.todos)
-      .filter((t) => !t.done)
-      .sort((a, b) => todoSortValue(a) - todoSortValue(b));
-    const annivs = arrFromObj(state.anniversaries, (a, b) => (a.date_str || "").localeCompare(b.date_str || ""));
-    const primaryAnniv = getPrimaryAnniv(annivs);
-    const msgs = arrFromObj(state.messages, (a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
-    const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+    const todoOpen = openTodoItems();
     const couponOpen = arrFromObj(state.coupons).filter(couponIsOpen);
     const couponSoon = couponOpen.filter((c) => {
       const d = couponDaysLeft(c);
@@ -6030,9 +6031,6 @@
             <div>
               <div class="home-greeting">양이 ❤️ 랑이</div>
               <div class="home-sub">어서 와요, ${escapeHtml(state.me)}님!</div>
-            </div>
-            <div class="home-dday-pill" id="homeDdayBtn">
-              ${primaryAnniv ? `${escapeHtml(primaryAnniv.title)} ${calcDday(primaryAnniv.date_str)}` : "📅 기념일 등록"}
             </div>
           </div>
         </div>
@@ -6063,16 +6061,6 @@
         </span>
         ${couponSoon ? `<span class="home-coupon-soon">${couponSoon}장 임박</span>` : '<span class="home-coupon-arrow">→</span>'}
       </button>
-
-      <div class="home-memo-card" id="homeGoChat" style="cursor:pointer;">
-        <div class="home-memo-head">
-          <span>💬 최근 톡</span>
-          <span style="font-size:11px; color:var(--text-muted); font-weight:600;">톡방 열기 →</span>
-        </div>
-        <div class="home-memo-body" style="font-size:13px; color:var(--text-muted);">
-          ${lastMsg ? `${escapeHtml(lastMsg.author || "")}: ${escapeHtml(lastMsg.text || (lastMsg.fileType && lastMsg.fileType.startsWith("image/") ? "📷 사진" : "📎 " + (lastMsg.fileName || "파일")))}` : "아직 대화가 없어요. 첫 인사를 남겨 보세요!"}
-        </div>
-      </div>
     `;
 
     el.querySelectorAll("[data-banner-id]").forEach((btn) => {
@@ -6082,41 +6070,43 @@
         renderHome();
       });
     });
-    document.getElementById("homeDdayBtn").addEventListener("click", () => switchTab("calendar"));
     document.getElementById("homeGoShop").addEventListener("click", () => switchTab("shopping"));
     document.getElementById("homeGoTodo").addEventListener("click", () => switchTab("tasks"));
     document.getElementById("homeGoCoupon").addEventListener("click", () => switchTab("coupons"));
-    document.getElementById("homeGoChat").addEventListener("click", () => switchTab("chat"));
   }
 
   function renderAll(scrollChat = false) {
+    // v65: 살것·할일·쿠폰만 화면에 그린다. 톡방(renderChat)과 톡 배지·알림은 그리지 않는다.
     renderHeader();
     renderHome();
     renderShopping();
     renderTodos();
     renderCoupons();
-    renderChat(scrollChat);
-    renderAnniv();
-    refreshChatBadge();
+  }
+
+  // v65: 상단 탭은 살것(shopping) · 할일(tasks) · 쿠폰(coupons) 셋뿐이다(홈은 로고 버튼으로 간다).
+  //   예전 링크·알림의 ?tab=calendar|anniv|todos|tasks → 할일, ?tab=chat·모르는 값 → 홈으로 안전하게 보낸다.
+  function normalizeTab(tab) {
+    if (tab === "shopping" || tab === "tasks" || tab === "coupons" || tab === "home") return tab;
+    if (tab === "calendar" || tab === "anniv" || tab === "todos") return "tasks";
+    return "home";
   }
 
   function switchTab(tab) {
-    if (tab === "anniv" || tab === "todos") tab = "calendar";
+    tab = normalizeTab(tab);
     state.activeTab = tab;
-    chatOpenedExplicitly = tab === "chat";
-    if (tab !== "chat") closeEmojiPicker();
-    if (tab === "calendar" || tab === "tasks") calSection = tab;
+    closeEmojiPicker();
+    // 할일 탭 하나만 쓰므로 할일 화면은 늘 tasks 섹션(할 일·메모·기록)이다.
+    if (tab === "tasks") calSection = "tasks";
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-    const panelId = (tab === "calendar" || tab === "tasks") ? "panel-todos" : "panel-" + tab;
+    const panelId = tab === "tasks" ? "panel-todos" : "panel-" + tab;
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === panelId));
-    if (tab === "chat") renderChat(true);
-    if (tab === "calendar" || tab === "tasks") {
+    if (tab === "tasks") {
       const dateEl = document.getElementById("todoDate");
       if (dateEl && !dateEl.value) dateEl.value = todayKstStr();
       applyCalSectionComposer();
       renderTodos();
     }
-    refreshChatBadge(tab === "chat");
   }
 
   // 섹션마다 입력 종류를 제한한다: 캘린더=일정·기념일, 할일=할 일·메모·기록
@@ -6141,15 +6131,12 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       hiddenAt = Date.now();
-      chatOpenedExplicitly = false;
-      flushChatRead();
       return;
     }
     if (hiddenAt && Date.now() - hiddenAt > 60000 && state.activeTab !== "home" && Date.now() > keepTabUntil) {
       switchTab("home");
     }
     hiddenAt = 0;
-    refreshChatBadge();
     checkForUpdate();
     // 백그라운드에서 돌아오면 곧바로 최신 내용으로 맞춘다.
     syncFromCloud(false);
@@ -6165,10 +6152,10 @@
     navigator.serviceWorker.addEventListener("message", (event) => {
       const d = event.data || {};
       if (d.type === "open-chat") {
-        // 알림을 눌러 들어온 경우: 바로 아래 visibilitychange가 홈으로 돌리지 않게 잠시 막아 둔다.
+        // 예전 톡 알림을 눌러 들어온 경우: v65부터 톡방이 없어졌으니 홈으로 안전하게 보낸다.
         keepTabUntil = Date.now() + 4000;
-        switchTab("chat");
-        syncFromCloud(true);
+        switchTab("home");
+        syncFromCloud(false);
       } else if (d.type === "open-todos") {
         keepTabUntil = Date.now() + 4000;
         switchTab("tasks");
@@ -6176,7 +6163,7 @@
       } else if (d.type === "todo-push") {
         syncFromCloud(false);
       } else if (d.type === "chat-push") {
-        syncFromCloud(false);
+        // 톡방이 없어졌으므로 새 톡 푸시는 화면에 반영하지 않는다(데이터는 서버에 그대로).
       }
     });
   }
@@ -6465,7 +6452,7 @@
       : Object.values(PERSON_KEY);
     const when = todoDayLabel(occurrenceMs) + (todoIsAllDay(todo) ? " 종일" : " " + todoClock(occurrenceMs));
     const payload = {
-      title: "🗓️ 캘린더 알림",
+      title: "🔔 할 일 알림",
       message: (todo.text || "할 일") + " · " + when + " 일정이에요",
       tags: ["bell"],
       priority: 4,
@@ -6563,9 +6550,9 @@
               const when = todoDayLabel(cand) + " " + todoTimeRangeLabel(todo);
               const body = (todo.text || "일정") + " · " + when + " (" + todoReminderLabel(offset) + " 알림)";
               if ("Notification" in window && Notification.permission === "granted") {
-                try { new Notification("🗓️ 캘린더 알림", { body }); } catch (e) { appAlert("🔔 " + body); }
+                try { new Notification("🔔 할 일 알림", { body }); } catch (e) { appAlert("🔔 " + body); }
               } else {
-                appAlert("🔔 캘린더 알림\n" + body);
+                appAlert("🔔 할 일 알림\n" + body);
               }
             }
           }
@@ -6868,9 +6855,10 @@
   function startTodoEdit(id) {
     const todo = state.todos[id];
     if (!todo) return;
-    calSection = todoKindOf(todo) === "event" ? "calendar" : "tasks";
-    state.activeTab = calSection;
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === calSection));
+    // v65: 캘린더 탭 제거 — 할일 화면(tasks)만 있으므로 편집도 항상 tasks 섹션에서 한다.
+    calSection = "tasks";
+    state.activeTab = "tasks";
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === "tasks"));
     editingTodoId = id;
     todoComposerOpen = true;
     applyCalSectionComposer();
@@ -8003,6 +7991,8 @@
       history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
     } catch (e) {}
   }
+  /* v65: 공유 시트로 들어온 글은 할일 탭의 '메모' 추가 화면을 열어 제목·내용을 미리 채워 둔다.
+     (톡방 탭이 없어져 톡으로 보내던 예전 처리를 바꿨다. 사진·파일은 메모에 담지 않는다.) */
   async function processPendingShare() {
     if (shareProcessing) return;
     let meta = null;
@@ -8018,43 +8008,40 @@
     if (!meta) return;
     shareProcessing = true;
     try {
-      switchTab("chat");
+      switchTab("tasks");
       if (meta.error) {
         if (cache) await clearPendingShare(cache);
         clearShareQuery();
         await appAlert("공유한 내용을 받지 못했어요. 다시 한 번 공유해 주세요.");
         return;
       }
-      const files = [];
-      for (const info of (meta.files || [])) {
-        try {
-          const res = cache ? await cache.match(info.key) : null;
-          if (!res) continue;
-          const blob = await res.blob();
-          files.push(new File([blob], info.name || "shared", { type: info.type || blob.type || "application/octet-stream" }));
-        } catch (e) {}
-      }
       const sharedText = [meta.title, meta.text, meta.url]
         .map((s) => String(s || "").trim()).filter(Boolean)
         .filter((s, i, a) => a.indexOf(s) === i).join("\n");
-      // 읽었으면 임시 저장은 먼저 지운다(중복 전송 방지).
+      const hasFiles = !!(meta.files && meta.files.length);
+      // 읽었으면 임시 저장은 먼저 지운다(같은 내용이 다시 들어오지 않게).
       if (cache) await clearPendingShare(cache);
       clearShareQuery();
-      if (!files.length && !sharedText) return;
-      if (files.length) {
-        for (let i = 0; i < files.length; i++) {
-          try { await sendChatFile(files[i], i === 0 ? sharedText : ""); }
-          catch (err) { appAlert("공유한 사진을 보내지 못했어요. 인터넷 연결을 확인하고 다시 공유해 주세요."); }
-        }
-      } else {
-        const input = document.getElementById("chatInput");
-        if (input) {
-          input.value = sharedText;
-          input.style.height = "auto";
-          input.style.height = Math.min(input.scrollHeight, 110) + "px";
-          try { input.focus(); } catch (e) {}
-        }
+      if (!sharedText) {
+        if (hasFiles) await appAlert("공유한 사진·파일은 할 일 메모에 담을 수 없어요.\n글을 공유하면 메모로 받아 드려요.");
+        return;
       }
+      // 메모 추가 화면을 열고 공유한 글을 채워 둔다. (저장은 사용자가 확인하고 누른다)
+      if (editingTodoId) cancelTodoEdit({ keepOpen: false });
+      const kindEl = document.getElementById("todoKind");
+      if (kindEl) kindEl.value = "memo";
+      const lines = sharedText.split("\n").map((s) => s.trim()).filter(Boolean);
+      const title = (lines[0] || "공유한 메모").slice(0, 80);
+      const input = document.getElementById("todoInput");
+      if (input) input.value = title;
+      const memoEl = document.getElementById("todoMemo");
+      if (memoEl) memoEl.value = sharedText.slice(0, 1000);
+      todoComposerOpen = true;
+      paintTodoComposer();
+      todoComposerUI();
+      const card = document.getElementById("todoComposerCard");
+      if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) {} }
+      if (input && input.focus) { try { input.focus({ preventScroll: true }); } catch (e) {} }
     } finally {
       shareProcessing = false;
     }
@@ -8143,10 +8130,10 @@
     document.getElementById("authScreen").style.display = "none";
     document.getElementById("appRoot").style.display = "flex";
     const params = new URLSearchParams(location.search);
-    let wanted = params.get("tab");
-    if (wanted === "anniv" || wanted === "todos") wanted = "calendar";
-    if (wanted && (document.getElementById("panel-" + wanted) || wanted === "calendar" || wanted === "tasks")) state.activeTab = wanted;
+    // v65: 예전 링크의 ?tab=calendar|chat도 normalizeTab이 할일/홈으로 안전하게 돌려 보낸다.
+    state.activeTab = normalizeTab(params.get("tab"));
     switchTab(state.activeTab);
+    refreshChatBadge(); // 예전 톡 알림이 남긴 앱 배지를 정리
     // 앱을 열 때는 구글 포토 재연결을 시도하지 않는다. 어떤 구글 화면도
     // 뜨지 않고 엘서방 홈이 바로 보여야 하며, 재연결은 사진·영상을
     // 보낼 때만 한다.
@@ -8164,8 +8151,8 @@
     enterApp();
   } else if (new URLSearchParams(location.search).get("share")) {
     // 공유로 들어왔는데 로그인이 안 된 경우: 공유 내용은 임시 저장되어 있고,
-    // 로그인하면 enterApp에서 톡방으로 보내 준다.
-    setAuthNotice("공유한 내용이 보관되어 있어요. 로그인하시면 톡방으로 보내 드릴게요.");
+    // 로그인하면 enterApp에서 할일 탭 메모로 받아 준다.
+    setAuthNotice("공유한 내용이 보관되어 있어요. 로그인하시면 할 일 탭 메모로 받아 드려요.");
   }
 
   function showModal({ msg, showInput = false, placeholder = "", okText = "확인", showCancel = true }) {
