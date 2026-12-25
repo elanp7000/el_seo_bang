@@ -969,6 +969,49 @@
       border-color: var(--accent-border);
       color: var(--accent);
     }
+    /* 날짜 행: 날짜 입력 + 오른쪽 끝 체크박스(날짜 선택 안 함 / 종료 설정 안 함), 그 아래 시간·종일 줄 */
+    .todo-date-block { margin-top: 8px; }
+    .todo-date-line {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+      min-width: 0;
+    }
+    .todo-date-line + .todo-date-line { margin-top: 8px; }
+    .todo-date-field { flex: 1 1 0; }
+    .todo-date-line .todo-allday { margin-left: auto; }
+    .todo-nocheck {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 8px 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 38px;
+    }
+    .todo-nocheck input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+      flex: 0 0 auto;
+    }
+    .todo-nocheck.on {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+    .todo-field.is-disabled .text-input,
+    .todo-field .text-input:disabled {
+      opacity: 0.45;
+    }
     .todo-weekday-row {
       display: flex;
       gap: 5px;
@@ -2485,32 +2528,46 @@
           </div>
           <div class="todo-when-row" id="todoMemoRow">
             <label class="todo-field">
-              <span class="todo-field-label">📝 메모</span>
+              <span class="todo-field-label" id="todoMemoLabel">📝 메모</span>
               <textarea id="todoMemo" class="text-input" rows="2" maxlength="1000" placeholder="그날 있었던 일이나 남길 기록을 적어 두세요"></textarea>
             </label>
           </div>
-          <div class="todo-when-row" id="todoDateRow">
-            <label class="todo-field">
-              <span class="todo-field-label" id="todoDateLabel">📅 시작 날짜</span>
-              <input id="todoDate" class="text-input" type="date" />
-            </label>
-            <label class="todo-field" id="todoTimeField">
-              <span class="todo-field-label">🕘 시작 시간</span>
-              <input id="todoTime" class="text-input" type="time" value="09:00" />
-            </label>
-            <label class="todo-allday" id="todoAllDayLabel">
-              <input id="todoAllDay" type="checkbox" /> 종일
-            </label>
+          <div class="todo-date-block" id="todoDateRow">
+            <div class="todo-date-line">
+              <label class="todo-field todo-date-field" id="todoDateField">
+                <span class="todo-field-label" id="todoDateLabel">📅 시작 날짜</span>
+                <input id="todoDate" class="text-input" type="date" />
+              </label>
+              <label class="todo-nocheck" id="todoNoDateLabel">
+                <input id="todoNoDate" type="checkbox" /> 날짜 선택 안 함
+              </label>
+            </div>
+            <div class="todo-date-line" id="todoTimeSubline">
+              <label class="todo-field" id="todoTimeField">
+                <span class="todo-field-label">🕘 시작 시간</span>
+                <input id="todoTime" class="text-input" type="time" value="09:00" />
+              </label>
+              <label class="todo-allday" id="todoAllDayLabel">
+                <input id="todoAllDay" type="checkbox" /> 종일
+              </label>
+            </div>
           </div>
-          <div class="todo-when-row" id="todoEndRow">
-            <label class="todo-field">
-              <span class="todo-field-label">📅 종료 날짜</span>
-              <input id="todoEndDate" class="text-input" type="date" />
-            </label>
-            <label class="todo-field" id="todoEndTimeField">
-              <span class="todo-field-label">🕘 종료 시간</span>
-              <input id="todoEndTime" class="text-input" type="time" value="10:00" />
-            </label>
+          <div class="todo-date-block" id="todoEndRow">
+            <div class="todo-date-line">
+              <label class="todo-field todo-date-field" id="todoEndDateField">
+                <span class="todo-field-label">📅 종료 날짜</span>
+                <input id="todoEndDate" class="text-input" type="date" />
+              </label>
+              <label class="todo-nocheck" id="todoNoEndLabel">
+                <input id="todoNoEnd" type="checkbox" /> 종료 설정 안 함
+              </label>
+            </div>
+            <div class="todo-date-line" id="todoEndTimeSubline">
+              <label class="todo-field" id="todoEndTimeField">
+                <span class="todo-field-label">🕘 종료 시간</span>
+                <input id="todoEndTime" class="text-input" type="time" value="10:00" />
+              </label>
+            </div>
           </div>
           <div class="todo-when-row" id="todoRepeatRow">
             <label class="todo-field">
@@ -2628,7 +2685,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v63";
+  const APP_VERSION = "v64";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -6185,8 +6242,22 @@
     return day * 86400000 - KST_MS + hh * 3600000 + mm * 60000;
   }
 
+  // '날짜 선택 안 함'으로 저장한 항목: dueDate가 비어 있고 noDate 표시가 있다.
+  // (예전 항목은 dueDate 필드가 아예 없으므로 created_at 날짜로 계속 채워 준다.)
+  function todoHasNoDate(todo) {
+    if (!todo) return false;
+    if (todo.noDate === true) return true;
+    return Object.prototype.hasOwnProperty.call(todo, "dueDate") && !todo.dueDate;
+  }
+  // '종료 설정 안 함'으로 저장한 항목: endDate가 비어 있고 noEnd 표시가 있다.
+  function todoHasNoEnd(todo) {
+    if (!todo) return false;
+    if (todo.noEnd === true) return true;
+    return Object.prototype.hasOwnProperty.call(todo, "endDate") && !todo.endDate;
+  }
   // v23 이전에 저장된 할 일도 읽을 수 있게 값들을 풀어 준다.
   function todoDayNumberOf(todo) {
+    if (todoHasNoDate(todo)) return null;
     const due = dayNumberOf(todo && todo.dueDate);
     if (due !== null) return due;
     const made = dayNumberOf(String((todo && todo.created_at) || "").slice(0, 10));
@@ -6208,6 +6279,7 @@
   }
   // 종료 날짜·시간. 새 필드(endDate/endTime)가 없으면 옛 가져오기 메모의 "종료: HH:MM"을 읽는다.
   function todoEndOf(todo) {
+    if (todoHasNoEnd(todo)) return null;
     const base = todoDayNumberOf(todo);
     if (base === null) return null;
     const endDay = dayNumberOf(todo && todo.endDate);
@@ -6538,6 +6610,8 @@
     const remindCard = document.getElementById("todoRemindWrap");
     const remindOn = document.getElementById("todoRemindEnabled");
     const customRow = document.getElementById("todoCustomRow");
+    const noDateEl = document.getElementById("todoNoDate");
+    const noEndEl = document.getElementById("todoNoEnd");
     if (!dateEl || !timeEl || !repeatEl || !wdRow || !remindCard) return;
 
     if (!dateEl.value) dateEl.value = todayKstStr();
@@ -6549,37 +6623,66 @@
     const isChecklist = kindValue === "todo" && !editingTodoId;
     const isRecord = kindValue === "record";
     const simpleKind = isChecklist || isRecord;
+    /* '날짜 선택 안 함'·'종료 설정 안 함' 체크박스는 일정·메모(과 수정 중인 항목)에서만 쓴다. */
+    const dateOptional = !isAnniv && !simpleKind;
+    const noDateLabel = document.getElementById("todoNoDateLabel");
+    if (noDateLabel) noDateLabel.style.display = dateOptional ? "" : "none";
+    const noEndLabel = document.getElementById("todoNoEndLabel");
+    if (noEndLabel) noEndLabel.style.display = dateOptional ? "" : "none";
+    const noDate = dateOptional && !!(noDateEl && noDateEl.checked);
+    const noEnd = !!(noEndEl && noEndEl.checked);
+    if (noDateLabel) noDateLabel.classList.toggle("on", noDate);
+
     const annivRow = document.getElementById("todoAnnivRow");
     if (annivRow) annivRow.style.display = isAnniv ? "flex" : "none";
     const memoRow = document.getElementById("todoMemoRow");
     if (memoRow) memoRow.style.display = simpleKind ? "none" : "flex";
+    const memoLabel = document.getElementById("todoMemoLabel");
+    if (memoLabel) memoLabel.textContent = (kindValue === "memo") ? "📝 상세 내용" : "📝 메모";
+    const memoEl = document.getElementById("todoMemo");
+    if (memoEl) memoEl.placeholder = (kindValue === "memo")
+      ? "상세 내용을 적어 주세요"
+      : "그날 있었던 일이나 남길 기록을 적어 두세요";
     const dateRow = document.getElementById("todoDateRow");
-    if (dateRow) dateRow.style.display = isChecklist ? "none" : "flex";
+    if (dateRow) dateRow.style.display = isChecklist ? "none" : "";
+    const dateField = document.getElementById("todoDateField");
+    if (dateField) dateField.classList.toggle("is-disabled", noDate);
+    dateEl.disabled = noDate;
     const repeatRow = document.getElementById("todoRepeatRow");
-    if (repeatRow) repeatRow.style.display = (isAnniv || simpleKind) ? "none" : "flex";
-    remindCard.style.display = (isAnniv || simpleKind) ? "none" : "";
+    if (repeatRow) repeatRow.style.display = (isAnniv || simpleKind || noDate) ? "none" : "flex";
+    remindCard.style.display = (isAnniv || simpleKind || noDate) ? "none" : "";
     const dateLabel = document.getElementById("todoDateLabel");
     if (dateLabel) dateLabel.textContent = isAnniv ? "📅 기념일 날짜 (원래 날짜)"
       : isRecord ? "📅 기록 날짜"
       : kindValue === "memo" ? "📅 날짜" : "📅 시작 날짜";
     const endRow = document.getElementById("todoEndRow");
-    if (endRow) endRow.style.display = (isAnniv || simpleKind) ? "none" : "flex";
+    if (endRow) endRow.style.display = (isAnniv || simpleKind || noDate) ? "none" : "";
     const endDateEl = document.getElementById("todoEndDate");
-    if (endDateEl && !endDateEl.value) endDateEl.value = dateEl.value || todayKstStr();
+    if (endDateEl) {
+      if (!noEnd && !endDateEl.value) endDateEl.value = dateEl.value || todayKstStr();
+      endDateEl.disabled = noEnd || noDate;
+    }
+    const endDateField = document.getElementById("todoEndDateField");
+    if (endDateField) endDateField.classList.toggle("is-disabled", noEnd);
+    if (noEndLabel) noEndLabel.classList.toggle("on", noEnd && dateOptional && !noDate);
+    const timeField = document.getElementById("todoTimeField");
 
     const allDay = !!(allDayEl && allDayEl.checked);
-    const timeField = document.getElementById("todoTimeField");
-    if (timeField) timeField.style.display = (allDay || isAnniv || simpleKind) ? "none" : "";
+    if (timeField) timeField.style.display = (noDate || allDay || isAnniv || simpleKind) ? "none" : "";
     const endTimeField = document.getElementById("todoEndTimeField");
-    if (endTimeField) endTimeField.style.display = (allDay || isAnniv || simpleKind) ? "none" : "";
+    if (endTimeField) endTimeField.style.display = (noDate || noEnd || allDay || isAnniv || simpleKind) ? "none" : "";
     const allDayLabel = document.getElementById("todoAllDayLabel");
     if (allDayLabel) {
-      allDayLabel.style.display = (isAnniv || simpleKind) ? "none" : "";
+      allDayLabel.style.display = (noDate || isAnniv || simpleKind) ? "none" : "";
       allDayLabel.classList.toggle("on", allDay);
     }
+    const timeSubline = document.getElementById("todoTimeSubline");
+    if (timeSubline) timeSubline.style.display = (noDate || isAnniv || simpleKind) ? "none" : "";
+    const endTimeSubline = document.getElementById("todoEndTimeSubline");
+    if (endTimeSubline) endTimeSubline.style.display = (noDate || noEnd || allDay || isAnniv || simpleKind) ? "none" : "";
 
     const repeat = repeatEl.value;
-    wdRow.style.display = (!isAnniv && !simpleKind && repeat === "weekly") ? "flex" : "none";
+    wdRow.style.display = (!isAnniv && !simpleKind && !noDate && repeat === "weekly") ? "flex" : "none";
 
     const on = !!(remindOn && remindOn.checked);
     remindCard.classList.toggle("off", !on);
@@ -6599,6 +6702,10 @@
     if (repeatEl) repeatEl.value = "none";
     const allDayEl = document.getElementById("todoAllDay");
     if (allDayEl) allDayEl.checked = false;
+    const noDateEl = document.getElementById("todoNoDate");
+    if (noDateEl) noDateEl.checked = false;
+    const noEndEl = document.getElementById("todoNoEnd");
+    if (noEndEl) noEndEl.checked = false;
     const remindOn = document.getElementById("todoRemindEnabled");
     if (remindOn) remindOn.checked = true;
     document.querySelectorAll('input[name="todoRemindOffset"]').forEach((el) => { el.checked = el.value === "10"; });
@@ -6711,6 +6818,9 @@
     if (memoEl) memoEl.value = todo.memo || "";
 
     const day = todoDayNumberOf(todo);
+    const noDate = todoHasNoDate(todo);
+    const noDateEl = document.getElementById("todoNoDate");
+    if (noDateEl) noDateEl.checked = noDate;
     const dateEl = document.getElementById("todoDate");
     if (dateEl) dateEl.value = day === null ? todayKstStr() : dayStrOf(day);
 
@@ -6722,6 +6832,9 @@
     const end = todoEndOf(todo);
     const endDateEl = document.getElementById("todoEndDate");
     if (endDateEl) endDateEl.value = end ? dayStrOf(end.day) : (day === null ? todayKstStr() : dayStrOf(day));
+    // 기존 항목에 endDate가 없거나 비어 있으면 '종료 설정 안 함' 체크 상태로 연다.
+    const noEndEl = document.getElementById("todoNoEnd");
+    if (noEndEl) noEndEl.checked = !String(todo.endDate || "").trim();
     const endTimeEl = document.getElementById("todoEndTime");
     if (endTimeEl) endTimeEl.value = end ? end.time : todoTimeStr(todo);
 
@@ -6799,13 +6912,19 @@
     const timeEl = document.getElementById("todoTime");
     const allDayEl = document.getElementById("todoAllDay");
     const repeatEl = document.getElementById("todoRepeat");
-    const dueDate = dateEl.value || todayKstStr();
-    if (dayNumberOf(dueDate) === null) {
+    const kindValue = (document.getElementById("todoKind") || {}).value || "todo";
+    const noDateEl = document.getElementById("todoNoDate");
+    const noEndEl = document.getElementById("todoNoEnd");
+    // '날짜 선택 안 함'은 일정·메모와 수정 중인 항목에만 적용된다(할 일·기록 새 항목, 기념일은 날짜가 꼭 필요).
+    const noDate = kindValue !== "anniv" && !(kindValue === "todo" && !isEdit)
+      && !(kindValue === "record" && !isEdit) && !!(noDateEl && noDateEl.checked);
+    const noEnd = !!(noEndEl && noEndEl.checked);
+    const dueDate = noDate ? "" : (dateEl.value || todayKstStr());
+    if (!noDate && dayNumberOf(dueDate) === null) {
       await appAlert("날짜를 달력에서 골라 주세요.");
       dateEl.focus();
       return;
     }
-    const kindValue = (document.getElementById("todoKind") || {}).value || "todo";
     if (kindValue === "todo" && !isEdit) {
       // 할 일은 날짜 없는 체크 목록으로 저장한다.
       const checkId = genId();
@@ -6888,11 +7007,11 @@
       }
       return;
     }
-    const allDay = !!(allDayEl && allDayEl.checked);
-    const time = allDay ? "09:00" : (timeEl.value || "09:00");
-    const repeat = repeatEl.value;
+    const allDay = !noDate && !!(allDayEl && allDayEl.checked);
+    const time = noDate ? "" : (allDay ? "09:00" : (timeEl.value || "09:00"));
+    const repeat = noDate ? "none" : repeatEl.value;
     let weekdays = [];
-    if (repeat === "weekly") {
+    if (!noDate && repeat === "weekly") {
       weekdays = Array.from(document.querySelectorAll("#todoWeekdayRow .chip.selected"))
         .map((el) => el.getAttribute("data-weekday"))
         .filter((k) => WD_KR[k]);
@@ -6903,16 +7022,17 @@
     }
     const endDateEl = document.getElementById("todoEndDate");
     const endTimeEl = document.getElementById("todoEndTime");
-    const endDate = (endDateEl && endDateEl.value) || dueDate;
-    const endTime = allDay ? "09:00" : ((endTimeEl && endTimeEl.value) || time);
-    if (dayNumberOf(endDate) === null || dayNumberOf(endDate) < dayNumberOf(dueDate)
-      || (!allDay && endDate === dueDate && endTime < time)) {
+    const clearEnd = noDate || noEnd;
+    const endDate = clearEnd ? "" : ((endDateEl && endDateEl.value) || dueDate);
+    const endTime = clearEnd ? "" : (allDay ? "09:00" : ((endTimeEl && endTimeEl.value) || time));
+    if (!clearEnd && (dayNumberOf(endDate) === null || dayNumberOf(endDate) < dayNumberOf(dueDate)
+      || (!allDay && endDate === dueDate && endTime < time))) {
       await appAlert("종료 날짜·시간이 시작보다 빠릅니다. 종료를 시작 이후로 골라 주세요.");
       return;
     }
     const remindOn = document.getElementById("todoRemindEnabled");
-    const enabled = !!(remindOn && remindOn.checked);
-    let offsets = todoCheckedOffsets();
+    const enabled = noDate ? false : !!(remindOn && remindOn.checked);
+    let offsets = noDate ? [] : todoCheckedOffsets();
     if (enabled && !offsets.length) offsets = [10];
     const offsetMinutes = offsets.length ? offsets[offsets.length - 1] : 10;
     const targetEl = document.getElementById("todoRemindTarget");
@@ -6932,6 +7052,8 @@
       repeat,
       weekdays: repeat === "weekly" ? weekdays : [],
       reminder: { enabled, offsetMinutes, offsets, target },
+      noDate,
+      noEnd: noDate ? true : noEnd,
     };
 
     let id;
@@ -6955,11 +7077,16 @@
     if (!isEdit) todoComposerReset();
     else todoFormResetAll();
     paintTodoComposer();
-    calSelectedDay = dayNumberOf(dueDate);
+    calSelectedDay = noDate ? null : dayNumberOf(dueDate);
     if (calSelectedDay !== null) { const ci = dayInfo(calSelectedDay); calCursor = { y: ci.y, m: ci.m }; }
     if (CAL_FOLDER_KEYS.indexOf(fields.kind) !== -1) {
       calFolderOpen[fields.kind] = true;
       calSaveFolderState();
+    }
+    if (noDate) {
+      // 날짜 없는 메모를 저장하면 '날짜 없음' 칸을 펼쳐 보여 준다.
+      calSubfolderOpen[fields.kind + ":nodate"] = true;
+      try { localStorage.setItem("esb_cal_subfolder_open", JSON.stringify(calSubfolderOpen)); } catch (e) {}
     }
     renderAll();
     if (fields.kind === "event") {
@@ -7148,6 +7275,8 @@
     todoComposerUI();
   });
   document.getElementById("todoAllDay").addEventListener("change", todoComposerUI);
+  document.getElementById("todoNoDate").addEventListener("change", todoComposerUI);
+  document.getElementById("todoNoEnd").addEventListener("change", todoComposerUI);
   document.getElementById("todoRemindEnabled").addEventListener("change", todoComposerUI);
   document.getElementById("todoCustomMin").addEventListener("input", todoComposerUI);
   document.querySelectorAll('input[name="todoRemindOffset"]').forEach((el) => {
