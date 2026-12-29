@@ -2686,7 +2686,7 @@
   const FIREBASE_DB = "https://el-seobang-default-rtdb.firebaseio.com";
   const SPACE_PATH = "/spaces/esb_9f4a7c2e8b1d";
   const INVITE_CODE = "0714";
-  const APP_VERSION = "v65";
+  const APP_VERSION = "v66";
 
   // 🔔 톡 알림(Web Push). ntfy 소프트웨어를 쓰는 공개 중계 서버를 거쳐 브라우저 푸시로 도착한다.
   // 2026-12-16부로 ntfy.sh가 다른 웹사이트에서 보내는 게시 요청을 403으로 막아서,
@@ -3689,6 +3689,30 @@
     const list = Object.entries(obj || {}).map(([id, v]) => ({ id, ...v }));
     if (sortFn) list.sort(sortFn);
     return list;
+  }
+
+  /* v66: 할 일을 '가장 최근에 적은 것이 맨 위'로 세우는 최신순 비교 도우미.
+     created_at은 앱이 쓰는 KST "YYYY-MM-DD HH:MM:SS"(nowIso)와 예전 ISO("...Z")를 모두 ms로 바꿔 비교하고,
+     값이 같거나 없는 옛 항목은 기존 id 내림차순(들어온 배열의 역순)으로 안정 정렬한다. */
+  function createdMsOf(v) {
+    const s = String((v && v.created_at) || "").trim();
+    if (!s) return null;
+    const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?$/.exec(s);
+    if (m) {
+      const ms = Date.parse(m[1] + "T" + m[2] + ":" + (m[3] || "00") + "+09:00");
+      if (!isNaN(ms)) return ms;
+    }
+    const ms = Date.parse(s);
+    return isNaN(ms) ? null : ms;
+  }
+  function newestCreatedFirst(a, b) {
+    const ma = createdMsOf(a), mb = createdMsOf(b);
+    if (ma !== null && mb !== null && ma !== mb) return mb - ma;
+    if (ma === null && mb !== null) return 1;
+    if (ma !== null && mb === null) return -1;
+    const ia = String((a && a.id) || ""), ib = String((b && b.id) || "");
+    if (ia !== ib) return ib.localeCompare(ia);
+    return 0;
   }
 
   /* ===== 🎟️ 쿠폰 ===== */
@@ -4814,7 +4838,8 @@
   //   = 날짜 없는 체크 목록(state.checklist)의 미완료 + 날짜 있는 할 일(state.todos 중 kind=todo)의 미완료.
   //   메모·기록·기념일은 할 일이 아니므로 세지 않는다.
   function openTodoItems() {
-    const checklistOpen = arrFromObj(state.checklist).filter((c) => !c.done);
+    // v66: 체크리스트 부분도 화면과 같은 최신 등록순으로 세워 홈 미리보기가 맨 윗줄과 맞는다.
+    const checklistOpen = arrFromObj(state.checklist).filter((c) => !c.done).sort(newestCreatedFirst);
     const scheduledOpen = arrFromObj(state.todos)
       .filter((t) => todoKindOf(t) === "todo" && !t.done)
       .sort((a, b) => todoSortValue(a) - todoSortValue(b));
@@ -5162,7 +5187,7 @@
       const aa = todoIsAllDay(a) ? "" : todoTimeStr(a);
       const bb = todoIsAllDay(b) ? "" : todoTimeStr(b);
       if (aa !== bb) return aa.localeCompare(bb);
-      return (a.created_at || "").localeCompare(b.created_at || "");
+      return newestCreatedFirst(a, b); // v66: 같은 시각이면 최근에 적은 항목이 위로
     });
   }
 
@@ -5399,6 +5424,8 @@
     const dayItems = todosOnDay(all, calSelectedDay);
     const selAnnivs = calSection === "calendar" ? annivsOnDay(calSelectedDay) : [];
     // 폴더별 항목: 다가오는 것 먼저, 완료·지난 것은 뒤에
+    // v66: 같은 묶음 안에서는 가장 최근에 등록한 항목이 위로 오도록 최신 등록순(created_at 내림차순)으로 세운다.
+    //   완료된 항목(done)은 뒤로 보내는 기존 규칙은 그대로 둔다.
     const folderItems = (kind) => {
       const items = all.filter((t) => todoKindOf(t) === kind);
       if (kind === "memo") {
@@ -5406,10 +5433,10 @@
           || (b.created_at || "").localeCompare(a.created_at || ""));
       }
       const withOcc = items.map((t) => ({ t, occ: t.done ? null : nextTodoOccurrence(t, dayStartMs(today, 0, 0)) }));
-      const upcoming = withOcc.filter((x) => x.occ !== null).sort((a, b) => a.occ - b.occ).map((x) => x.t);
+      const upcoming = withOcc.filter((x) => x.occ !== null).sort((a, b) => newestCreatedFirst(a.t, b.t)).map((x) => x.t);
       const rest = withOcc.filter((x) => x.occ === null)
-        .sort((a, b) => ((todoDayNumberOf(b.t) || 0) - (todoDayNumberOf(a.t) || 0))
-          || (b.t.created_at || "").localeCompare(a.t.created_at || "")).map((x) => x.t);
+        .sort((a, b) => (!!a.t.done !== !!b.t.done ? (a.t.done ? 1 : -1) : 0)
+          || newestCreatedFirst(a.t, b.t)).map((x) => x.t);
       return upcoming.concat(rest);
     };
     const allAnnivs = calSection === "calendar"
@@ -5493,11 +5520,13 @@
       </div>`;
     };
 
-    /* ✅ 날짜 없는 할 일 체크 목록: 끝나지 않은 것이 위, 체크한 것은 아래 */
+    /* ✅ 날짜 없는 할 일 체크 목록: 끝나지 않은 것이 위, 체크한 것은 아래.
+       v66: 같은 묶음 안에서는 가장 최근에 적은 항목이 맨 윗줄에 오도록 최신 등록순(created_at 내림차순)으로 세운다. */
     const checklistItems = arrFromObj(state.checklist).sort((a, b) => {
       if (!!a.done !== !!b.done) return a.done ? 1 : -1;
-      if (a.done) return (b.done_at || b.created_at || "").localeCompare(a.done_at || a.created_at || "");
-      return (a.created_at || "").localeCompare(b.created_at || "");
+      if (a.done) return (b.done_at || b.created_at || "").localeCompare(a.done_at || a.created_at || "")
+        || newestCreatedFirst(a, b);
+      return newestCreatedFirst(a, b);
     });
     const checklistHtml = () => `<div class="mini-block">
         <div class="mini-block-title">할 일</div>
